@@ -1,0 +1,203 @@
+# AGENTS.md
+
+You are an AI coding agent. This file tells you how to install snagboard into someone's app, and how to work the board once it exists. Follow it literally. Nothing here needs interpretation.
+
+If you read only one thing: **the install is two mount points and two config values**, and `npx snag doctor` tells you what is still wrong.
+
+---
+
+## Part 1: installing it into a host app
+
+### Step 0. Decide the store first
+
+This is the only decision with a wrong answer.
+
+| Where the app runs | Store | Why |
+|---|---|---|
+| Local development only | `fileStore()` | No setup at all. Writes to `.snag/`. |
+| Deployed to Vercel, Netlify, Lambda, Cloudflare | `sqlStore({ query })` | Those filesystems are ephemeral. `fileStore` loses every report on deploy. |
+| Deployed with a real filesystem or a volume | either | `fileStore` works but does not survive multiple instances. |
+
+**If the app is deployed to serverless and you use `fileStore`, you have installed it wrong.** `npx snag doctor` detects this and fails.
+
+### Step 1. Install
+
+```bash
+npm i snagboard
+# only if the user wants page screenshots:
+npm i html2canvas
+```
+
+### Step 2. Scaffold
+
+```bash
+npx snag init
+```
+
+For a Next.js App Router project this writes `app/api/snag/[...route]/route.ts`, `lib/snag.ts`, and `app/feedback/page.tsx`. It never overwrites an existing file. For anything else it writes nothing and prints what to do, so follow Step 3 by hand.
+
+### Step 3. Wire the handler
+
+Mount `createSnagHandler` on a catch-all route that can hand it a Web `Request`. Export it for GET, POST, and PATCH.
+
+```ts
+import { createSnagHandler } from "snagboard/server";
+import { fileStore } from "snagboard/stores/file";
+
+const handler = createSnagHandler({
+  store: fileStore(),
+  async resolveViewer(request) {
+    // REPLACE THIS with the host app's real session lookup.
+    const session = await auth(request);
+    if (!session) return null;
+    return {
+      id: session.user.id,
+      label: session.user.name ?? session.user.email,
+      email: session.user.email,
+      isOwner: session.user.email === process.env.SNAG_OWNER_EMAIL,
+    };
+  },
+  agentToken: process.env.SNAG_AGENT_TOKEN,
+});
+
+export const GET = handler;
+export const POST = handler;
+export const PATCH = handler;
+```
+
+**Find the host app's existing auth before writing this.** Look for `auth()`, `getServerSession`, `getUser`, a middleware that sets a user on the request, or a session cookie helper. Do not invent an auth system, and do not leave the scaffold's hardcoded `{ id: "dev", isOwner: true }` in place in anything that will be deployed. If you genuinely cannot find the app's auth, stop and ask rather than guessing.
+
+`isOwner` decides who sees every reporter's snags rather than only their own. If the app has no notion of an admin, compare against an env var holding the owner's email.
+
+### Step 4. Mount the widget and the error buffer
+
+In the app's root layout or providers file, inside whatever wrapper means "signed in":
+
+```tsx
+"use client";
+import { SnagWidget, installErrorBuffer, createHttpAdapter } from "snagboard/react";
+import "snagboard/styles.css";
+
+const snag = createHttpAdapter(); // defaults to /api/snag
+
+installErrorBuffer(); // module scope is fine, it is idempotent and SSR-safe
+
+export function Providers({ children }) {
+  return (
+    <>
+      {children}
+      <SnagWidget adapter={snag} />
+    </>
+  );
+}
+```
+
+`installErrorBuffer()` must run once at app start. Without it, reports carry no JS errors, which is most of their value.
+
+### Step 5. Mount the board
+
+Any route. It takes no routing dependency, and it is safe on a page any user can reach because non-owners only ever see their own reports.
+
+```tsx
+import { SnagBoard } from "snagboard/react";
+<SnagBoard adapter={snag} />;
+```
+
+### Step 6. Verify
+
+```bash
+npx snag doctor
+```
+
+Fix whatever it reports. Then confirm by hand: load a page, tap the tab, send a report, and check it appears on the board. Do not report the install as finished on the strength of `doctor` alone.
+
+### Step 7. Turn on agent access
+
+```bash
+# in the app's .env
+SNAG_AGENT_TOKEN=$(openssl rand -hex 32)
+```
+
+Wherever the agent runs:
+
+```bash
+export SNAG_URL=https://the-app.com/api/snag
+export SNAG_TOKEN=<the same value>
+```
+
+Locally, neither is needed: the CLI reads `.snag/` directly.
+
+### Common install mistakes
+
+| Symptom | Cause |
+|---|---|
+| Everything 401s | `resolveViewer` returns null. Check the session lookup actually works server-side. |
+| The widget never appears | It renders nothing when there is no viewer. Same cause. Also check it is inside the signed-in tree. |
+| The board is empty for the owner | `isOwner` is false. It is a boolean you compute; snagboard does not infer it. |
+| Reports have no errors attached | `installErrorBuffer()` was never called, or was called on the server. |
+| No camera button | Expected. Pass `capture={html2canvasCapture(html2canvas)}`. |
+| Reports vanish after deploy | `fileStore` on serverless. Move to `sqlStore`. |
+| CLI says no board found | Not in the directory holding `.snag/`, and `SNAG_URL` is not set. |
+
+---
+
+## Part 2: working the board
+
+This is the loop. Run it whenever you have capacity.
+
+```bash
+npx snag next --json
+```
+
+Returns one snag, or `{"snag": null}`. Whatever it returns is **safe to start immediately**: the hold has expired, it is not a duplicate, nobody has claimed it, and it is in the agent lane. You never need to check those yourself.
+
+```bash
+npx snag claim <id>                                  # optional, but tells humans you are on it
+# ... do the work ...
+npx snag done <id> -m "fixed in a1b2c3: the handler swallowed the error"
+```
+
+Always leave a message on `done`. The reporter and the owner see it, and it is the only record of what you changed.
+
+### Reading a snag
+
+`npx snag show <id> --json` gives you everything: the reporter's words, the route, the viewport, the stack traces, the images, and the notes so far. The `text` field is the person's own words and has not been rewritten by anything.
+
+### Rules you must follow
+
+1. **Never work a snag in the `human` lane.** It is there because it implies a product decision. If you think it is misrouted, say so with `snag comment` and leave it alone.
+2. **Never work a snag that is on hold.** `snag next` already filters these out. If you got the id another way, check `pickableAt`.
+3. **Never work a snag with `duplicateOf` set.** Work the original it points at.
+4. **Check `possiblyShipped` and `possiblyFixedBy` before you start.** They mean the thing may already be fixed and the reporter may just need to reload. Verify before rebuilding anything.
+5. **`duplicateCount` is priority information.** Five people reporting one thing outranks one person reporting another.
+6. **You cannot file reports.** The submit route rejects agent tokens by design. If you find a bug yourself, use the host project's own tracker.
+7. **Do not close what you did not fix.** `done` means the reported behaviour is actually fixed. Use `snag comment` for anything else.
+
+### Commands
+
+| Command | Use |
+|---|---|
+| `snag next --json` | The one thing to work on. Start here. |
+| `snag list --lane agent --status open --pickable --json` | The whole ready queue. |
+| `snag show <id> --json` | One snag in full. |
+| `snag claim <id>` | Mark in progress. |
+| `snag done <id> -m "..."` | Close with a note. |
+| `snag reopen <id>` | It was not fixed. |
+| `snag comment <id> "..."` | A note without changing status. |
+| `snag lane <id> human` | Hand it to a person and pin it there. |
+| `snag doctor --json` | Check the setup. |
+
+Always pass `--json`. The human-readable output exists for humans and its shape is not a contract.
+
+---
+
+## Part 3: working on snagboard itself
+
+- `npm test` must pass before any commit. 87 tests, under two seconds.
+- `npm run build` runs `tsc` and copies the stylesheet. There is no bundler.
+- Access control belongs in `src/server/index.ts` and nowhere else. Stores are dumb on purpose so the owner-versus-self rule exists in exactly one place.
+- `AttachmentRef` is opaque. If you find yourself parsing one outside the store that minted it, stop.
+- No model may enter the capture path. Triage, deduplication, and the changelog check stay deterministic.
+- Adding a `Snag` field means updating `src/types.ts`, the SQL projection in `src/stores/sql.ts` if it needs filtering, and `docs/configuration.md`.
+- Every default and every stance is documented in `docs/configuration.md`. Change one, change that file in the same commit.
+- Git commits here are authored as Ariel Nurieli. No AI co-author trailers.

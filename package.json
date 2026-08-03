@@ -1,0 +1,95 @@
+{
+  "name": "snagboard",
+  "version": "0.1.0",
+  "description": "A feedback tab for your app, and a board your coding agent can work. Reports land in your own database, split into what an agent can fix and what needs you.",
+  "keywords": [
+    "feedback",
+    "bug-report",
+    "widget",
+    "react",
+    "agent",
+    "ai",
+    "claude",
+    "developer-tools",
+    "self-hosted"
+  ],
+  "license": "MIT",
+  "author": "Ariel Nurieli",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "bin": {
+    "snag": "./dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./react": {
+      "types": "./dist/react/index.d.ts",
+      "default": "./dist/react/index.js"
+    },
+    "./server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./stores/file": {
+      "types": "./dist/stores/file.d.ts",
+      "default": "./dist/stores/file.js"
+    },
+    "./stores/memory": {
+      "types": "./dist/stores/memory.d.ts",
+      "default": "./dist/stores/memory.js"
+    },
+    "./stores/sql": {
+      "types": "./dist/stores/sql.d.ts",
+      "default": "./dist/stores/sql.js"
+    },
+    "./forward/github": {
+      "types": "./dist/forward/github.d.ts",
+      "default": "./dist/forward/github.js"
+    },
+    "./forward/linear": {
+      "types": "./dist/forward/linear.d.ts",
+      "default": "./dist/forward/linear.js"
+    },
+    "./styles.css": "./dist/react/styles.css",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "skills",
+    "README.md",
+    "AGENTS.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/copy-assets.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "npm run build && node scripts/e2e.mjs",
+    "prepublishOnly": "npm run build && npm test && node scripts/e2e.mjs"
+  },
+  "peerDependencies": {
+    "html2canvas": "^1.4.1",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "html2canvas": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^19.0.2",
+    "react": "^19.0.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

@@ -1,0 +1,25 @@
+# snagboard
+
+> A feedback tab for a web app, plus a board split into two lanes: reports a coding agent can fix on its own, and reports needing a human decision. Data is stored in the host application's own database. There is no hosted service, no account, and no telemetry. MIT licensed.
+
+Install: `npm i snagboard` then `npx snag init`.
+
+The install is two config values (`resolveViewer`, `store`) and two mount points (`installErrorBuffer()` at app start, `<SnagWidget adapter={...} />` inside the signed-in tree). The board is `<SnagBoard adapter={...} />` on any route.
+
+The agent loop is `npx snag next --json` → fix it → `npx snag done <id> -m "note"`. `next` only returns work that is safe to start: the hold has expired, it is not a duplicate, it is unclaimed, and it is in the agent lane.
+
+Key behaviours: seven ordered triage rules decide the lane and record why; tweaks and features hold for 24h before becoming pickable so duplicates arrive first; repeat reports of the same thing are linked rather than forwarded twice; reports matching a recent changelog line are flagged as possibly already shipped. All of it is deterministic string work, with no model anywhere in the capture path.
+
+## Docs
+
+- [README](README.md): what it is, why it exists, install, the agent loop, storage options, non-goals, privacy posture.
+- [AGENTS.md](AGENTS.md): step-by-step install for an AI coding agent, the rules for working the board, and how to change snagboard itself.
+- [Configuration](docs/configuration.md): the two required options, every changeable default with its reason, and the list of things that are deliberately not configurable.
+- [Stores](docs/stores.md): the nine-method SnagStore interface and how to write one for your backend.
+- [Claude Code skill](skills/snagboard/SKILL.md): drop-in skill for working the board.
+- [Types](src/types.ts): the complete type surface in one annotated file.
+
+## Optional
+
+- [Changelog](CHANGELOG.md)
+- [License](LICENSE): MIT

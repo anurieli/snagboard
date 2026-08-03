@@ -1,0 +1,219 @@
+# Configuration: what you must set, what you can change, what is already decided
+
+Three columns matter here, and this page is organised by them:
+
+- **You must supply it.** snagboard cannot work without it. There are exactly two.
+- **You can change it.** It has a default that works, and a reason you might not want it.
+- **It is decided.** Behaviour that is not configurable, and why.
+
+---
+
+## 1. You must supply it
+
+There are two things, and nothing else.
+
+### `resolveViewer(request)`
+
+Who is making this request. snagboard ships no login, no user table, and no roles, so this is the only thing it knows about your auth.
+
+```ts
+async resolveViewer(request) {
+  const session = await auth(request)
+  if (!session) return null                 // → every route answers 401
+  return {
+    id: session.user.id,                    // stable id in YOUR system
+    label: session.user.name,               // shown on the board
+    email: session.user.email,              // optional, used for replies
+    isOwner: session.user.email === process.env.SNAG_OWNER_EMAIL,
+  }
+}
+```
+
+`isOwner` is the entire access model. An owner sees and acts on every reporter's snags. Everyone else sees and acts on only their own. There is no third level, deliberately (see §4).
+
+### `store`
+
+Where snags and images go. Pick a shipped one or write nine methods.
+
+```ts
+store: fileStore()                        // development
+store: sqlStore({ query })                // production
+store: memoryStore()                      // tests
+```
+
+---
+
+## 2. You can change it
+
+Everything below has a default that is meant to be left alone until you have a reason.
+
+### Triage: which lane a report lands in
+
+| Option | Default | What it does |
+|---|---|---|
+| `triage.override` | none | A function run before every rule. Return `"agent"`, `"human"`, a `{lane, reason}`, or `undefined` to fall through. Use it for app-specific knowledge. |
+| `triage.rules` | `DEFAULT_RULES` | Replaces the whole rule set. |
+| `triage.extraRules` | none | Appended after the defaults, before the fallback. |
+
+The seven default rules, in evaluation order. First match wins.
+
+| # | Rule | Lane |
+|---|---|---|
+| 1 | The reporter ticked "a person should look at this" | human |
+| 2 | It is a feature request, which is a product decision | human |
+| 3 | It is a note, which is an opinion rather than a task | human |
+| 4 | The page threw an error, so there is a stack trace to work from | agent |
+| 5 | It is a tweak, which is a small concrete change | agent |
+| 6 | The text is over 600 characters, so it is describing something subtle | human |
+| 7 | It is a bug on a known route | agent |
+| 8 | Nothing matched | human |
+
+The through-line: an agent can act when something concrete is already wrong. A human must act when the report implies a decision about what the product should be. Anything ambiguous goes to the human, because an agent confidently building the wrong feature is worse than you glancing at a misrouted bug.
+
+Every decision is stored on the snag as `laneReason` and shown on the board, so a wrong lane tells you which rule to change.
+
+### Hold: how long before an agent may start
+
+| Option | Default | |
+|---|---|---|
+| `hold.bug` | `0` | Broken things do not improve by waiting. |
+| `hold.tweak` | `"24h"` | Soak, so duplicates and second opinions arrive first. |
+| `hold.feature` | `"24h"` | Same. One person's opinion after ten seconds is not a signal. |
+| `hold.note` | `0` | Notes never become work; they sit in the human lane. |
+
+Accepts milliseconds or a suffixed string: `"30m"`, `"24h"`, `"2d"`.
+
+A held snag is visible on the board immediately, marked with how long is left. It is simply excluded from `snag next` and from `?pickable=true`. Duplicates get no hold, because they are never picked up on their own.
+
+### Deduplication
+
+| Option | Default | |
+|---|---|---|
+| `dedupe.enabled` | `true` | Set false to turn all linking off. |
+| `dedupe.strong` | `0.62` | At or above, link as a duplicate. |
+| `dedupe.weak` | `0.3` | At or above, record as a hint only. Deliberately generous: a wrong hint costs a glance, a missed one costs duplicated work. |
+| `dedupe.sameRouteBonus` | `0.08` | Added when both reports came from the same route. |
+| `dedupe.maxAgeMs` | 30 days | Ignore older snags when comparing. |
+| `dedupe.window` | `300` | How many recent snags to compare against. |
+
+Three outcomes:
+
+- **Duplicate.** Strong match against an open or claimed snag. Linked, counted on the original, and **not forwarded to your tracker**. Five reports make one issue.
+- **Possibly fixed.** Strong match against a snag already marked done. Flagged, never suppressed: either your fix did not work or someone is on a stale build, and both are worth knowing.
+- **Similar.** Weak match. A hint on the board. Nothing happens automatically.
+
+Nothing is ever deleted or merged. Every reporter's own words survive in full.
+
+Matching is character trigrams plus content-word overlap. It survives typos, plurals, and word order. It will **not** catch paraphrase with no shared vocabulary: "I can't log in" and "authentication is busted" score near zero. That limit is why a weak match only suggests.
+
+### The changelog check
+
+| Option | Default | |
+|---|---|---|
+| `changelog` | none | Markdown string, or a function returning one. Cached five minutes. |
+
+```ts
+changelog: () => readFile("CHANGELOG.md", "utf8").catch(() => null)
+```
+
+Reports that resemble a recent changelog line get `possiblyShipped` set, showing which line and under which heading. It never blocks a submission and never closes anything. Assumes the usual newest-first changelog convention.
+
+### Agent access
+
+| Option | Default | |
+|---|---|---|
+| `agentToken` | none | A shared secret. Unset means there is no agent access at all. |
+| `agentName` | `"agent"` | The label on anything the agent writes. |
+
+A request with `Authorization: Bearer <token>` gets an owner-level agent principal that can read, comment, claim, and resolve. It **cannot** submit reports (see §4).
+
+### Forwarding
+
+| Option | Default | |
+|---|---|---|
+| `forward` | none | A function returning `{provider, id, identifier?, url}` or null. |
+
+Ships in the box: `githubForwarder({token, owner, repo})` and `linearForwarder({apiKey, teamId})`. Both label by lane, both skip `note` by default, both are overridable with `shouldForward`.
+
+Forwarding is fire-and-forget. A tracker outage never slows a submission or shows the reporter an error, because their report is already stored before it runs.
+
+### Privacy hooks
+
+| Option | Default | |
+|---|---|---|
+| `redact` (server) | none | Runs on every snag before it leaves the server. |
+| `installErrorBuffer({redact})` | none | Filters each captured error before buffering. Return null to drop it. |
+| `installErrorBuffer({wrapConsole})` | `true` | Set false to stop wrapping `console.error`. |
+
+### Limits
+
+| Option | Default | |
+|---|---|---|
+| `limits.textChars` | `10000` | Longer reports are **truncated, not rejected**. Never lose someone's words to a limit. |
+| `limits.attachments` | `6` | Per report, server side. |
+| `limits.blobBytes` | 8 MB | Per image. |
+| `limits.listLimit` | `500` | Ceiling on any list call. |
+
+### Widget appearance
+
+| Prop | Default | |
+|---|---|---|
+| `label` | `"Feedback"` | Text on the tab. |
+| `side` | `"right"` | Which edge it docks to. |
+| `surface` | none | A free string naming the screen. Stored, shown, never parsed. |
+| `maxImages` | `4` | Client-side cap. |
+| `capture` | none | Screenshot function. Absent means no camera button. |
+| `hideHumanFlag` | `false` | Hides the "a person should look at this" checkbox. |
+| `enabled` | `true` | False renders nothing at all. |
+
+### Styling
+
+Six CSS custom properties restyle everything. Set them on `:root` or any ancestor:
+
+```css
+:root {
+  --sb-bg: #fff;
+  --sb-fg: #1a1a19;
+  --sb-muted: #6f6f6b;
+  --sb-line: #e3e3e0;
+  --sb-accent: #1a1a19;
+  --sb-accent-fg: #fff;
+}
+```
+
+Also available: `--sb-bg-2`, `--sb-agent`, `--sb-human`, `--sb-danger`, `--sb-radius`, `--sb-font`. Dark mode follows the OS unless you set the variables yourself. Every class is prefixed `sb-`. There is no Tailwind requirement and no hardcoded palette.
+
+### Board
+
+| Prop | Default | |
+|---|---|---|
+| `pollMs` | `15000` | Re-fetch interval. `0` turns polling off. |
+| `initialLane` | `"agent"` | Which lane opens first. |
+
+---
+
+## 3. It works without you touching it
+
+If you supply `resolveViewer` and `store` and nothing else, you get: four report types, automatic page context, the seven triage rules, a 24h hold on tweaks and features, duplicate linking, the two-lane board with filters and comments, the full CLI against `.snag/`, and light and dark themes. That is the intended install.
+
+---
+
+## 4. It is decided, and here is why
+
+Things that are deliberately not configurable. Each of these is a stance, not an omission.
+
+**Owner-versus-self is the only access model.** Two levels, not three. A "support" role that can see everything but not close anything sounds useful and doubles the number of states every route has to reason about. A host that genuinely needs it wraps the handler.
+
+**An unauthorised snag is a 404, never a 403.** A 403 confirms the id exists, which over a few thousand guesses reveals how much feedback you get and when. This is not politeness, and it is not configurable.
+
+**Agents cannot file reports.** The tempting "let the agent file feedback for you" feature is deliberately absent. An agent-filed report carries the agent's paraphrase instead of the person's words, and none of the page context that makes a report worth having, because the agent's turn does not run in the page being complained about. Raw first-hand reports are the entire artefact.
+
+**No model ever touches a submission.** Not to summarise, not to classify, not to rewrite. It would cost money, add a key, add latency to the request path, and replace the reporter's words with a plausible paraphrase. Triage and deduplication are deterministic string work you can read and test.
+
+**Access control lives in the request handler, not in stores.** Stores are dumb on purpose so the owner-versus-self rule is implemented exactly once and cannot be got wrong differently in each backend.
+
+**`AttachmentRef` is opaque.** No component and no code outside the store that minted it may parse it. A file store returns a filename, a SQL store returns a key. This is what stops one backend's storage model leaking into the component tree, and it is the load-bearing constraint of the whole design.
+
+**Long reports are truncated, never rejected.** Losing what someone typed is the one unforgivable bug in a feedback tool. The composer also keeps your text on screen when a submit fails.
+
+**There is no snagboard cloud.** No account, no phone-home, no telemetry, no hosted option. Your data never leaves your infrastructure. This is not a free tier waiting to become paid.
