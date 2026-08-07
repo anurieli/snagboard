@@ -1,12 +1,52 @@
-# snagboard
+<h1 align="center">snagboard</h1>
 
-**A feedback tab for your app, and a board your coding agent can work.**
+<p align="center">
+  <strong>User feedback, built for apps that agents work on.</strong><br>
+  Your users report bugs from inside your app. Your coding agent picks them up and fixes them.
+</p>
 
-Someone hits a bug in your app. They tap the tab on the edge of the page, say what happened, and send. The report leaves with the things you would otherwise have to ask for: the route, the viewport, the browser, and the JavaScript errors the page just threw. On the other side is a board split into two lanes: **what an agent can just fix**, and **what needs you to decide something**.
+<p align="center">
+  <a href="#install">Install</a> ·
+  <a href="#the-agent-loop">The agent loop</a> ·
+  <a href="#how-you-actually-interact-with-it">How you interact with it</a> ·
+  <a href="docs/configuration.md">Configuration</a>
+</p>
 
-Then your agent runs `npx snag next --json`, fixes the thing, and runs `npx snag done <id>`.
+<p align="center">
+  <code>MIT</code> · <code>zero telemetry</code> · <code>your database</code> · <code>no hosted service</code>
+</p>
 
-Everything is stored in **your** database. There is no snagboard cloud, no account, and no phone-home.
+---
+
+## Your agent can ship a feature in an hour. It has no idea what is broken.
+
+You build with agents now. You describe the thing, it writes the thing, it ships
+by lunch. Then a user emails you that the save button does nothing on their
+phone, and you are back to being a person who reads bug reports, works out
+whether they are real, checks whether four people said the same thing, and
+retypes it all into an issue so your agent can pick it up tomorrow.
+
+Feedback tools capture that report beautifully. Every one of them then hands it
+to a human to triage. In a workflow where the *building* has been automated and
+the *deciding* has not, that human step is the whole bottleneck.
+
+**snagboard puts the queue somewhere your agent can reach.** Reports land in
+your own database, sorted into two lanes on arrival:
+
+| Lane | What lands here | Who works it |
+|---|---|---|
+| 🤖 **agent** | Concrete, already broken, fixable without asking anyone. "Save throws on click." | Your coding agent, unattended |
+| 👤 **human** | Implies a product decision. "Add a dark mode." | You, when you feel like it |
+
+Then your agent works the first lane by itself:
+
+```bash
+npx snag next --json     # one report, already filtered to work that is safe to start
+#   ... it fixes the thing ...
+npx snag done abc123 -m "fixed in a1b2c3: the submit handler swallowed the validation error"
+```
+
+No dashboard to poll, no API to learn, no webhook to host.
 
 ```bash
 npm i snagboard
@@ -15,16 +55,86 @@ npx snag init
 
 ---
 
-## Why this exists
+## The pain, specifically
 
-Feedback widgets are a solved problem. Usersnap, Marker.io, and BugHerd all capture a bug report well.
+| What normally happens | What snagboard does |
+|---|---|
+| "It's broken" with no browser, no route, no error. | Every report carries the URL, route, viewport, browser, and the last 25 JS errors the page threw. The reporter types one sentence. |
+| Five people report one bug. You file five issues. | The fifth report links to the first, and the first says "5 people reported this". One issue reaches your tracker. |
+| You build a feature request the day it arrives, from one person's opinion. | Features and tweaks soak for 24 hours before anything can pick them up, so the second opinion arrives before the code does. |
+| Someone reports a bug you fixed last week on a stale build. | It is matched against your `CHANGELOG.md` and flagged as possibly already shipped, before anyone touches code. |
+| Your agent confidently builds the wrong thing from a vague request. | Anything needing a decision goes to the human lane and your agent never sees it. |
+| Bug reports live in a SaaS you now depend on and pay for. | Reports and screenshots live in your database. There is no snagboard service to be down, to change pricing, or to read your users' screenshots. |
+| Reports are lost when the app is broken enough that the report will not send. | A failed send is queued in the browser and retried on focus and reconnect. |
+| "Can you send me a screen recording?" then a four-minute untrimmed clip. | Record the screen from inside the composer, capped at 30 seconds, attached to the report with the route and the stack trace. |
 
-What none of them do is put the queue somewhere an agent can work it. That is the whole point of this one:
+## How you actually interact with it
 
-- **Two lanes, decided automatically.** A bug with a stack trace is something an agent can pick up cold. A feature request is a decision only you can make. Sorting those two apart is the difference between an agent that helps and an agent that builds the wrong thing confidently.
-- **A CLI and a token, not a dashboard API you have to learn.** `snag next --json` returns one report, already filtered to things that are safe to start.
-- **Your database.** A report about your app, containing a screenshot of your app, does not need to travel to a third party.
-- **No model anywhere in the capture path.** The reporter's words are stored exactly as written. Triage, deduplication, and the changelog check are all deterministic string work, so they are free, instant, and you can read the rule that made each decision.
+Three surfaces, three audiences. You will use all three within the first hour.
+
+### 1. Your users get a widget
+
+One component, three presentations, same composer behind all of them. Pick with one prop.
+
+```tsx
+<SnagWidget adapter={snag} />                // an edge tab that floats over your app
+<SnagWidget adapter={snag} mode="panel" />   // a full-height panel docked to the side
+<SnagWidget adapter={snag} mode="inline" />  // bare composer, inside your own sidebar
+```
+
+They pick a type (bug, tweak, feature, note), type or dictate what happened, and
+optionally attach a screenshot, a photo, a voice note, or a screen recording.
+Everything else about the moment is captured without them being asked.
+
+### 2. You get a board
+
+```tsx
+<SnagBoard adapter={snag} />
+```
+
+Two lanes, three states, comment threads, and the reason in plain words for
+every routing decision the system made. Safe to put on a page any user can
+reach: the owner sees everything, everyone else sees only their own reports.
+
+### 3. Your agents get a CLI
+
+This is the part that does not exist anywhere else.
+
+```bash
+npx snag next --json     # the one thing to work on
+npx snag list --lane agent --status open --pickable --json
+npx snag show <id> --json
+npx snag claim <id>
+npx snag done <id> -m "what was actually wrong"
+npx snag comment <id> "checked X and Y, not reproducible"
+npx snag lane <id> human    # hand it back, this needs a decision
+```
+
+Every command takes `--json`. In development the CLI reads `.snag/` directly,
+with no server and no token. Against a deployed app it uses `SNAG_URL` and
+`SNAG_TOKEN`.
+
+**A ready-made Claude Code skill ships in the package**
+([`skills/snagboard/SKILL.md`](skills/snagboard/SKILL.md)). Copy it into
+`.claude/skills/` and your agent knows the whole loop, including the rules that
+matter: never touch the human lane, never work a duplicate, prioritise by how
+many people reported it, and `done` means fixed.
+
+## Three ways people use this
+
+**Building solo with agents.** The feedback tab is for *you*. You use your own
+app, hit something, tap the tab, keep going without breaking flow. At the end of
+the day your agent drains the agent lane while you sleep. `.snag/` in your repo,
+no server, no database, no setup.
+
+**Shipping to real users.** Reports come from people who are not you, land in
+your Postgres, get deduplicated and held, and forward to GitHub Issues or Linear
+once, not five times. Your agent works whatever is safe to work; you handle the
+lane that needs judgment.
+
+**Handing a build to friends to try.** They get a way to tell you what broke
+that is not a text message at 11pm with a blurry photo. You get the route and
+the stack trace attached to it.
 
 ## What you get
 
@@ -41,6 +151,7 @@ What none of them do is put the queue somewhere an agent can work it. That is th
 | **The changelog check** | A report about something you shipped last week gets flagged as such instead of queued. |
 | **The CLI** | `next`, `list`, `show`, `claim`, `done`, `comment`, `lane`, `doctor`, `init`. Every one takes `--json`. |
 | **Forwarding** | GitHub Issues and Linear ship in the box. Duplicates are never forwarded. |
+| **No model in the capture path** | Triage, deduplication, and the changelog check are deterministic string work. No API key, no latency, no paraphrase of the reporter's words, and you can read the rule that made every decision. |
 
 ## Install
 
@@ -155,8 +266,6 @@ die. Change it with `screenLimitSeconds`.
 Starting a screen recording minimises the composer automatically, because
 otherwise the composer is in the picture. A small bar stays behind to stop it.
 
-Without it, the camera button is not rendered and everything else is unchanged.
-
 ## The agent loop
 
 ```bash
@@ -188,6 +297,22 @@ A ready-made Claude Code skill ships in [`skills/snagboard/SKILL.md`](skills/sna
 ## Configuration
 
 Everything that can be changed, and everything that works without being touched, is in **[`docs/configuration.md`](docs/configuration.md)**. The short version: the only things you *must* supply are who the viewer is and where data goes. Everything else has a default that is meant to be left alone.
+
+## How this compares
+
+Usersnap, Marker.io, BugHerd, and Sentry's user feedback all capture a bug
+report well, and some of them capture it better than this does. They are mature
+products with years of polish, and if what you need is a capture widget and a
+human triage dashboard, use one of them.
+
+The difference is what happens next. In all of them the queue is a dashboard a
+person logs into, and the path from "report arrives" to "agent starts working"
+runs through you. In snagboard the queue is a command your agent runs, the
+routing decision is made on arrival by rules you can read, and the data is in
+your database rather than someone else's. That is the entire pitch. Everything
+else here exists to make that one thing safe: the hold so agents do not build on
+one person's opinion, the deduplication so five reports do not become five
+branches, the lanes so an agent never picks up a decision that was yours.
 
 ## What it is not
 
