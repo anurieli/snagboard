@@ -63,6 +63,9 @@
     "skills",
     "README.md",
     "AGENTS.md",
+    "CLAUDE.md",
+    "llms.txt",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
