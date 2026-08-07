@@ -66,6 +66,15 @@ export const IconPerson = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="12" cy="7" r="4" />
   </svg>
 );
+// Dictation and a voice note both involve a microphone but do completely
+// different things (one types for you, one attaches audio), so they must not
+// share an icon. Dictation keeps the mic; the voice note gets a waveform,
+// which reads as "a recording" rather than "speak now".
+export const IconWaveform = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h0" />
+  </svg>
+);
 export const IconMonitor = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}>
     <rect width="20" height="14" x="2" y="3" rx="2" />

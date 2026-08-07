@@ -183,8 +183,15 @@
   }
 }
 
-/* Shared open state, so the two docks animate on the same signal. */
-.sb-open {
+/* Shared open state, so the two docks animate on the same signal.
+   Qualified with the container class deliberately: the closed transform is set
+   by `.sb-right .sb-dock`, which is two classes, so a bare `.sb-open` loses the
+   specificity fight and the panel stays shifted off the edge of the screen
+   while looking open in every other respect. */
+.sb-panel.sb-open,
+.sb-dock.sb-open,
+.sb-right .sb-dock.sb-open,
+.sb-left .sb-dock.sb-open {
   opacity: 1;
   pointer-events: auto;
   transform: translateX(0);

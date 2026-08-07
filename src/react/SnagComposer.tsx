@@ -34,6 +34,7 @@ import {
   IconSend,
   IconSpinner,
   IconStop,
+  IconWaveform,
 } from "./icons.js";
 
 const TYPE_KEY = "snagboard.last.type";
@@ -471,7 +472,7 @@ export function SnagComposer({
               title={media.voice === "recording" ? "Stop the voice note" : "Attach a voice note"}
               aria-label={media.voice === "recording" ? "Stop the voice note" : "Attach a voice note"}
             >
-              {media.voice === "recording" ? <IconStop /> : <IconMic />}
+              {media.voice === "recording" ? <IconStop /> : <IconWaveform />}
             </button>
           )}
           {media.screenSupported && (

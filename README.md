@@ -16,6 +16,10 @@
   <code>MIT</code> · <code>zero telemetry</code> · <code>your database</code> · <code>no hosted service</code>
 </p>
 
+<p align="center">
+  <img src="docs/media/overview.png" alt="The snagboard composer open on the right of an app, and the board below it showing a bug in the agent lane with a screen recording, a voice note, and a flag saying five people reported it" width="900">
+</p>
+
 ---
 
 ## Your agent can ship a feature in an hour. It has no idea what is broken.
@@ -85,6 +89,11 @@ One component, three presentations, same composer behind all of them. Pick with 
 They pick a type (bug, tweak, feature, note), type or dictate what happened, and
 optionally attach a screenshot, a photo, a voice note, or a screen recording.
 Everything else about the moment is captured without them being asked.
+
+<p align="center">
+  <img src="docs/media/panel-mode.png" alt="snagboard in panel mode: a full-height composer docked to the right edge of the app" width="900">
+  <br><em><code>mode="panel"</code>, the same composer docked full-height instead of floating.</em>
+</p>
 
 ### 2. You get a board
 

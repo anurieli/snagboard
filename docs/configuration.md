@@ -137,6 +137,48 @@ Ships in the box: `githubForwarder({token, owner, repo})` and `linearForwarder({
 
 Forwarding is fire-and-forget. A tracker outage never slows a submission or shows the reporter an error, because their report is already stored before it runs.
 
+### Keys and secrets
+
+snagboard integrates with Linear and GitHub, and both need a token. **You supply
+it, from your own environment. snagboard never stores a key, never asks for one
+at install, and never sends one anywhere except to the API it belongs to.**
+
+```ts
+import { linearForwarder } from "snagboard/forward/linear";
+
+createSnagHandler({
+  store,
+  resolveViewer,
+  forward: linearForwarder({
+    apiKey: process.env.LINEAR_API_KEY!,   // yours, server-side only
+    teamId: process.env.LINEAR_TEAM_ID!,
+    labelIds: { agent: ["<label-id>"], human: ["<label-id>"] },
+  }),
+});
+```
+
+`snag linear:ids` prints the team, label, and workflow-state ids, which is the
+annoying part of setting this up.
+
+Three properties worth being explicit about, because they are the reason this
+split is right rather than merely conventional:
+
+1. **The forwarder runs inside the request handler, on the server.** The widget
+   and the board never see it and never receive it. There is no code path that
+   puts a key in the browser bundle. The one way to break this is to put the key
+   in a client-exposed variable yourself, so do not name it `NEXT_PUBLIC_*` or
+   `VITE_*`.
+2. **There is nowhere for snagboard to keep a key even if it wanted one.** The
+   package has no service, no config server, and no account. Managing keys would
+   mean building the exact thing this project promises not to be.
+3. **Your key, your rate limits, your audit trail.** Issues arrive in your
+   tracker as *you*, not as a third party acting on your behalf, and revoking
+   the key is entirely within your control.
+
+The same holds for anything you add: a forwarder is a function returning
+`{provider, id, identifier?, url}`, so writing one for Jira, Sentry, or a Slack
+webhook is a few lines and your credential never leaves your server.
+
 ### Privacy hooks
 
 | Option | Default | |

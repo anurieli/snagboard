@@ -1,5 +1,34 @@
 # Changelog
 
+## 2026-08-07: 0.2.1, first browser pass
+
+Everything below was found by rendering the components in a real browser for the
+first time, against a scratch app, before the first publish. The jsdom tests
+could not have caught any of it, which is the point.
+
+- **Fixed: `mode="panel"` was cut off at the edge of the screen.** `.sb-right
+  .sb-dock` sets the closed transform and is two classes; the open state was a
+  bare `.sb-open`, one class, so it lost the specificity fight and the panel
+  stayed shifted 24px off the viewport while being open in every other respect.
+  The open rule is now qualified. `tests/styles.test.ts` reads the shipped
+  stylesheet and asserts computed transform, opacity, and pointer-events for
+  both presentations on both sides, so a specificity regression fails in CI
+  instead of in someone's browser. Verified the test fails on the old CSS.
+- **Fixed: dictation and voice note shared the mic icon**, so the two buttons
+  were indistinguishable. They do completely different things (one types for
+  you, one attaches audio). Dictation keeps the mic; the voice note gets a
+  waveform, which reads as "a recording" rather than "speak now".
+- The README now has screenshots. A UI tool without them is a hard sell, and
+  they were the largest remaining gap before showing this to anyone.
+- `CLAUDE.md`, `llms.txt`, and `CHANGELOG.md` now ship in the package. CLAUDE.md
+  is the install guide and llms.txt exists so an agent can discover what this
+  is; neither was in the published files list, so both were reachable only by
+  cloning.
+
+Also confirmed in a real browser: the voice and screen recording buttons render
+where `MediaRecorder` exists, which is the degradation path the jsdom tests only
+exercise in the negative direction.
+
 ## 2026-08-07: 0.2.0, three presentations and things you can record
 
 Prompted by reading how Fragment (`~/code/fragment-cloud`) built its own feedback
