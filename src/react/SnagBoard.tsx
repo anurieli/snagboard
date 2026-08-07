@@ -19,7 +19,7 @@
 // which makes it safe to mount on a page any user can reach.
 // ============================================================================
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import type { Snag, SnagAdapter, SnagLane, SnagStatus, SnagType } from "../types.js";
 import { holdRemaining } from "../core/hold.js";
 import {
@@ -343,6 +343,13 @@ function SnagCard({
             </dd>
             <dt>Agent</dt>
             <dd className="sb-ua">{snag.context.userAgent}</dd>
+            {/* Whatever the host attached: plan, build sha, tenant, flags. */}
+            {Object.entries(snag.context.meta ?? {}).map(([key, value]) => (
+              <Fragment key={key}>
+                <dt>{key}</dt>
+                <dd>{value}</dd>
+              </Fragment>
+            ))}
             <dt>Id</dt>
             <dd>
               <code>{snag.id}</code>

@@ -248,6 +248,9 @@ function detail(snag: Snag): string {
     `  reporter  ${snag.reporter.label}${snag.reporter.email ? ` <${snag.reporter.email}>` : ""}`,
     `  filed     ${new Date(snag.createdAt).toISOString()} (${age(snag.createdAt)} ago)`,
   );
+  for (const [key, value] of Object.entries(snag.context.meta ?? {})) {
+    lines.push(`  ${key.slice(0, 9).padEnd(9)} ${value}`);
+  }
   if (snag.claimedBy) lines.push(`  claimed   ${snag.claimedBy}`);
   if (snag.forward) lines.push(`  tracker   ${snag.forward.identifier ?? snag.forward.provider} ${snag.forward.url}`);
   if (snag.attachments.length > 0) {

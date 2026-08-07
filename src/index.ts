@@ -10,6 +10,7 @@
 export type {
   Attachment,
   AttachmentRef,
+  TypeOption,
   CapturedError,
   Snag,
   SnagAdapter,

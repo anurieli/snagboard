@@ -447,3 +447,54 @@ describe("redaction", () => {
     expect(snag.context.userAgent).toBe("[redacted]");
   });
 });
+
+describe("host-supplied meta", () => {
+  it("keeps what the host attached", async () => {
+    const { handler } = setup();
+    const body = submitBody();
+    (body.context as Record<string, unknown>).meta = { plan: "pro", build: "a1b2c3" };
+    const { snag } = (await (await handler(await post("/submit", body))).json()) as { snag: Snag };
+    expect(snag.context.meta).toEqual({ plan: "pro", build: "a1b2c3" });
+  });
+
+  it("coerces rather than discards, so a stray number still shows up", async () => {
+    const { handler } = setup();
+    const body = submitBody();
+    (body.context as Record<string, unknown>).meta = { seats: 3, trial: true };
+    const { snag } = (await (await handler(await post("/submit", body))).json()) as { snag: Snag };
+    expect(snag.context.meta).toEqual({ seats: "3", trial: "true" });
+  });
+
+  it("bounds it, because it arrives from a browser", async () => {
+    const handler = createSnagHandler({
+      store: memoryStore(),
+      resolveViewer: () => OWNER,
+      limits: { metaKeys: 2, metaValueChars: 5 },
+    });
+    const body = submitBody();
+    (body.context as Record<string, unknown>).meta = {
+      a: "x".repeat(50),
+      b: "y",
+      c: "dropped",
+      d: "dropped",
+    };
+    const response = await handler(await post("/submit", body));
+    const { snag } = (await response.json()) as { snag: Snag };
+    expect(Object.keys(snag.context.meta ?? {})).toEqual(["a", "b"]);
+    expect(snag.context.meta?.a).toBe("xxxxx");
+  });
+
+  it("refuses nested objects, keeping it flat and readable in a terminal", async () => {
+    const { handler } = setup();
+    const body = submitBody();
+    (body.context as Record<string, unknown>).meta = { ok: "yes", nested: { a: 1 }, list: [1, 2] };
+    const { snag } = (await (await handler(await post("/submit", body))).json()) as { snag: Snag };
+    expect(snag.context.meta).toEqual({ ok: "yes" });
+  });
+
+  it("is absent, not empty, when the host attached nothing", async () => {
+    const { handler } = setup();
+    const { snag } = (await (await handler(await post("/submit", submitBody()))).json()) as { snag: Snag };
+    expect(snag.context.meta).toBeUndefined();
+  });
+});

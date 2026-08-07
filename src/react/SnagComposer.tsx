@@ -16,7 +16,7 @@
 // ============================================================================
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Attachment, Snag, SnagAdapter, SnagType } from "../types.js";
+import type { Attachment, Snag, SnagAdapter, SnagType, TypeOption } from "../types.js";
 import { useDictation } from "./useDictation.js";
 import { snapshotErrors } from "./errorBuffer.js";
 import { CAPTURE_TIMEOUT_MS, acceptImageFiles, withTimeout, type CaptureFn } from "./capture.js";
@@ -39,12 +39,37 @@ import {
 
 const TYPE_KEY = "snagboard.last.type";
 
-const TYPES: { key: SnagType; label: string; hint: string }[] = [
+type ResolvedType = { key: SnagType; label: string; hint: string };
+
+const DEFAULT_TYPES: ResolvedType[] = [
   { key: "bug", label: "Bug", hint: "Something is broken" },
   { key: "tweak", label: "Tweak", hint: "Something that exists should be better" },
   { key: "feature", label: "Feature", hint: "Something new" },
   { key: "note", label: "Note", hint: "A thought, not a task" },
 ];
+
+/**
+ * Turn the host's `types` prop into what the composer renders. A host may show
+ * a subset and rename any of them, but may not invent one: the key stays a
+ * SnagType so triage, the hold, and deduplication keep working on it.
+ */
+export function resolveTypes(types?: TypeOption[]): ResolvedType[] {
+  if (!types || types.length === 0) return DEFAULT_TYPES;
+  const resolved = types
+    .map((option) => {
+      const key = typeof option === "string" ? option : option.key;
+      const fallback = DEFAULT_TYPES.find((t) => t.key === key);
+      if (!fallback) return null; // an unknown key is dropped, never rendered
+      return typeof option === "string"
+        ? fallback
+        : { key, label: option.label ?? fallback.label, hint: option.hint ?? fallback.hint };
+    })
+    .filter((t): t is ResolvedType => t !== null);
+  // Emptying the composer of every way to file a report is never what was
+  // meant, so a list that resolves to nothing falls back rather than shipping
+  // a form nobody can submit.
+  return resolved.length > 0 ? resolved : DEFAULT_TYPES;
+}
 
 type Pending = { file: File; url: string; kind: "photo" | "shot" };
 
@@ -56,6 +81,24 @@ export interface SnagComposerProps {
   media: MediaCapture;
   /** What screen this is. Free string, stored and shown, never parsed. */
   surface?: string;
+  /**
+   * Which choices the composer offers, and what to call them. Defaults to all
+   * four. Show fewer, or rename them to your users' vocabulary:
+   *
+   *   types={["bug", "feature"]}
+   *   types={[{ key: "bug", label: "Something's broken" }, "feature"]}
+   *
+   * Keys stay SnagTypes because triage and deduplication route on them.
+   */
+  types?: TypeOption[];
+  /**
+   * Extra facts about this user or build, attached to every report. A static
+   * object, or a function called at submit time for things that change.
+   *
+   *   meta={{ plan: user.plan, build: process.env.BUILD_SHA }}
+   *   meta={() => ({ route: router.pathname, experiment: currentVariant() })}
+   */
+  meta?: Record<string, string> | (() => Record<string, string>);
   /** Heading text. Default "Feedback". */
   title?: string;
   /** Max images per report. Default 4. Recordings are counted separately. */
@@ -82,6 +125,8 @@ export function SnagComposer({
   adapter,
   media,
   surface,
+  types,
+  meta,
   title = "Feedback",
   maxImages = 4,
   capture,
@@ -92,8 +137,9 @@ export function SnagComposer({
   stayOpen = false,
 }: SnagComposerProps) {
   const dictation = useDictation();
+  const options = resolveTypes(types);
 
-  const [type, setType] = useState<SnagType>("bug");
+  const [type, setType] = useState<SnagType>(options[0].key);
   const [text, setText] = useState("");
   const [wantsHuman, setWantsHuman] = useState(false);
   const [images, setImages] = useState<Pending[]>([]);
@@ -107,7 +153,9 @@ export function SnagComposer({
 
   useEffect(() => {
     const saved = window.localStorage.getItem(TYPE_KEY) as SnagType | null;
-    if (saved && TYPES.some((t) => t.key === saved)) setType(saved);
+    // Only if this host still offers it. A remembered type that is no longer on
+    // screen would leave nothing highlighted.
+    if (saved && options.some((t) => t.key === saved)) setType(saved);
     const timer = setTimeout(() => textarea.current?.focus(), 120);
     return () => clearTimeout(timer);
   }, []);
@@ -222,6 +270,7 @@ export function SnagComposer({
         viewport: { w: window.innerWidth, h: window.innerHeight },
         userAgent: navigator.userAgent,
         errors: snapshotErrors(),
+        meta: typeof meta === "function" ? meta() : meta,
       },
     };
 
@@ -357,7 +406,7 @@ export function SnagComposer({
 
       <div className="sb-panel-body">
         <div className="sb-types">
-          {TYPES.map((option) => (
+          {options.map((option) => (
             <button
               type="button"
               key={option.key}

@@ -5,6 +5,7 @@ import { findDuplicate } from "../src/core/dedupe.js";
 import { parseDuration, pickableAt, isPickable, holdRemaining } from "../src/core/hold.js";
 import { parseChangelog, matchChangelog } from "../src/core/changelog.js";
 import { acceptImageFiles } from "../src/react/capture.js";
+import { resolveTypes } from "../src/react/SnagComposer.js";
 import { newId } from "../src/core/id.js";
 import type { Snag, SnagContext, TriageInput } from "../src/types.js";
 
@@ -316,5 +317,32 @@ describe("ids", () => {
   it("does not collide", () => {
     const ids = new Set(Array.from({ length: 2000 }, () => newId()));
     expect(ids.size).toBe(2000);
+  });
+});
+
+describe("configurable types", () => {
+  it("offers all four by default", () => {
+    expect(resolveTypes().map((t) => t.key)).toEqual(["bug", "tweak", "feature", "note"]);
+  });
+
+  it("shows only the subset a host asked for, in their order", () => {
+    expect(resolveTypes(["feature", "bug"]).map((t) => t.key)).toEqual(["feature", "bug"]);
+  });
+
+  it("lets a host rename one without inventing it", () => {
+    const [first] = resolveTypes([{ key: "bug", label: "Something's broken" }]);
+    expect(first.key).toBe("bug");
+    expect(first.label).toBe("Something's broken");
+    // An unspecified hint keeps the default rather than going blank.
+    expect(first.hint).toBe("Something is broken");
+  });
+
+  it("drops a key that is not a SnagType", () => {
+    expect(resolveTypes(["bug", "epic" as never]).map((t) => t.key)).toEqual(["bug"]);
+  });
+
+  it("falls back rather than shipping a form nobody can submit", () => {
+    expect(resolveTypes([]).map((t) => t.key)).toHaveLength(4);
+    expect(resolveTypes(["nonsense" as never]).map((t) => t.key)).toHaveLength(4);
   });
 });

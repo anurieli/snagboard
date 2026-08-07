@@ -98,7 +98,33 @@ export const DEFAULT_LIMITS = {
    */
   recordingBytes: 48 * 1024 * 1024,
   listLimit: 500,
+  /** Host-supplied `meta` entries kept per report. */
+  metaKeys: 24,
+  /** Longest value kept for one `meta` entry. */
+  metaValueChars: 512,
 };
+
+/**
+ * Bound the host's `meta` without discarding it. Values are coerced to strings
+ * rather than rejected, because a host passing a number by accident should get
+ * `"3"` on the board, not a dropped field they never find out about.
+ */
+function sanitiseMeta(
+  raw: unknown,
+  limits: typeof DEFAULT_LIMITS,
+): Record<string, string> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, string> = {};
+  let count = 0;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (count >= limits.metaKeys) break;
+    if (!key || value === null || value === undefined) continue;
+    if (typeof value === "object") continue; // flat strings only, by design
+    out[key.slice(0, 64)] = String(value).slice(0, limits.metaValueChars);
+    count++;
+  }
+  return count > 0 ? out : undefined;
+}
 
 /** What the blob endpoint will store, and which limit applies to each. */
 function blobPolicy(contentType: string): "image" | "recording" | null {
@@ -260,6 +286,10 @@ export function createSnagHandler(config: SnagServerConfig) {
         },
         userAgent: String(body.context?.userAgent ?? ""),
         errors: Array.isArray(body.context?.errors) ? body.context.errors.slice(-25) : [],
+        // Host-supplied and stored verbatim, but it arrives over the wire from
+        // a browser, so it is bounded here rather than trusted: a report is not
+        // a place for anyone to park a megabyte of arbitrary keys.
+        meta: sanitiseMeta(body.context?.meta, limits),
       };
       // Refs are minted by the store above, but `kind` and `contentType` come
       // straight from the client, and the board renders on `kind`. Anything

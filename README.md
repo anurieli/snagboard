@@ -90,6 +90,22 @@ They pick a type (bug, tweak, feature, note), type or dictate what happened, and
 optionally attach a screenshot, a photo, a voice note, or a screen recording.
 Everything else about the moment is captured without them being asked.
 
+Show fewer tabs, rename them, and attach whatever your app knows about the
+person reporting:
+
+```tsx
+<SnagWidget
+  adapter={snag}
+  types={["bug", { key: "feature", label: "I wish it could…" }]}
+  meta={{ plan: user.plan, build: BUILD_SHA }}
+/>
+```
+
+`meta` is stored verbatim and shown on the board and in `snag show`. What you
+cannot do is invent a fifth type: triage rules, the hold, and deduplication all
+route on the type, so it stays a closed set. That constraint is what makes the
+rest work.
+
 <p align="center">
   <img src="docs/media/panel-mode.png" alt="snagboard in panel mode: a full-height composer docked to the right edge of the app" width="900">
   <br><em><code>mode="panel"</code>, the same composer docked full-height instead of floating.</em>

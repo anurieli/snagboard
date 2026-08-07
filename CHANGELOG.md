@@ -1,5 +1,64 @@
 # Changelog
 
+## 2026-08-07: 0.3.0, the composer is configurable
+
+The four tabs were hardcoded and there was no way to attach anything your app
+knows about the person reporting. Both are now props.
+
+### `types`: which tabs, and what they say
+
+```tsx
+<SnagWidget adapter={snag} types={["bug", "feature"]} />
+<SnagWidget adapter={snag} types={[{ key: "bug", label: "Something's broken" }]} />
+```
+
+Show a subset, in your order, renamed to your users' vocabulary.
+
+**You still cannot invent a fifth type, and that is the design rather than a
+limitation.** `SnagType` stays a closed set because everything downstream routes
+on it: triage rules are written per type, the hold is configured per type, and
+deduplication only ever compares like with like. An open-ended list would mean
+triage rules that cannot be written and duplicates that cannot be found, which
+is most of what anyone installs this for. Anyone wanting a fifth type wants
+`meta`.
+
+An unknown key is dropped rather than rendered, and a list resolving to nothing
+falls back to all four, because a composer with no way to file a report is never
+what was meant.
+
+### `meta`: everything your app knows and the reporter should not have to type
+
+```tsx
+<SnagWidget adapter={snag} meta={{ plan: user.plan, build: BUILD_SHA }} />
+<SnagWidget adapter={snag} meta={() => ({ experiment: currentVariant() })} />
+```
+
+Plan tier, tenant, build sha, feature flags, experiment arm. Stored verbatim,
+shown on the board under the report's details and in `snag show`, never parsed
+or interpreted.
+
+Flat strings only. Nested objects and arrays are dropped; non-strings are
+coerced (`3` becomes `"3"`) rather than discarded, so a stray number still shows
+up instead of silently vanishing. The moment this accepts arbitrary JSON it
+becomes a schema, and a schema has to be versioned, migrated, and validated in
+every store. Flat strings stay readable in a terminal forever.
+
+Bounded server-side (`limits.metaKeys` 24, `limits.metaValueChars` 512) even
+though the host supplies it, because it arrives over the wire from a browser and
+a report is not somewhere to park a megabyte of keys.
+
+### Also
+
+- A remembered last-used type is only restored if the host still offers it,
+  rather than leaving nothing highlighted.
+- `docs/configuration.md` gained a **Keys and secrets** section, spelling out
+  that forwarder credentials are host-supplied, read server-side only, and never
+  reachable from the browser bundle: the forwarder runs inside the request
+  handler, and there is nowhere for snagboard to keep a key even if it wanted
+  one.
+
+142 tests.
+
 ## 2026-08-07: 0.2.1, first browser pass
 
 Everything below was found by rendering the components in a real browser for the

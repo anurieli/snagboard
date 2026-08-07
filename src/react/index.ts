@@ -7,7 +7,7 @@
 
 export { SnagWidget } from "./SnagWidget.js";
 export type { SnagWidgetProps, SnagMode } from "./SnagWidget.js";
-export { SnagComposer, SnagRecordingBar } from "./SnagComposer.js";
+export { SnagComposer, SnagRecordingBar, resolveTypes } from "./SnagComposer.js";
 export type { SnagComposerProps, ComposerOutcome } from "./SnagComposer.js";
 export { SnagBoard } from "./SnagBoard.js";
 export type { SnagBoardProps } from "./SnagBoard.js";
@@ -33,6 +33,7 @@ export type { QueuedSnag, FlushResult } from "./outbox.js";
 export type {
   Attachment,
   AttachmentKind,
+  TypeOption,
   Snag,
   SnagAdapter,
   SnagFilter,

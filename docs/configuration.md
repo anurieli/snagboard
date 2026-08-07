@@ -216,6 +216,70 @@ Which mode is right is a property of your app, not of snagboard. Tab when you do
 not want to touch your chrome. Panel when feedback is a real destination and
 reports run long. Inline when you already have a sidebar or drawer to put it in.
 
+### The tabs in the composer
+
+The composer offers four choices by default. Show fewer, and call them whatever
+your users call them:
+
+```tsx
+// two tabs instead of four
+<SnagWidget adapter={snag} types={["bug", "feature"]} />
+
+// your words, not ours
+<SnagWidget
+  adapter={snag}
+  types={[
+    { key: "bug", label: "Something's broken" },
+    { key: "tweak", label: "Could be better", hint: "Small annoyances" },
+    { key: "feature", label: "I wish it could…" },
+  ]}
+/>
+```
+
+What you **cannot** do is invent a fifth type, and that is deliberate rather
+than an oversight. `SnagType` is a closed set because everything downstream
+routes on it: triage rules are written per type, the hold is configured per
+type, and deduplication only ever compares like with like. An open-ended list
+would mean triage rules that cannot be written and duplicates that cannot be
+found, which is most of what you are installing this for.
+
+If you find yourself wanting a fifth type, what you probably want is `meta`.
+
+A key that is not a `SnagType` is dropped rather than rendered, and a list that
+resolves to nothing falls back to all four, because a composer with no way to
+file a report is never what anyone meant.
+
+### Extra fields on every report: `meta`
+
+Anything your app knows that would help whoever fixes this. Plan tier, tenant,
+build sha, feature flags, which experiment they are in.
+
+```tsx
+<SnagWidget adapter={snag} meta={{ plan: user.plan, build: BUILD_SHA }} />
+
+// or a function, for anything that changes between opening and sending
+<SnagWidget adapter={snag} meta={() => ({ experiment: currentVariant() })} />
+```
+
+It is stored verbatim, shown on the board under the report's details and in
+`snag show`, and never parsed or interpreted by snagboard.
+
+| Option | Default | |
+|---|---|---|
+| `limits.metaKeys` | `24` | Entries kept per report. |
+| `limits.metaValueChars` | `512` | Longest value kept. |
+
+**Flat strings only.** Nested objects and arrays are dropped, and non-strings
+are coerced (`3` becomes `"3"`) rather than discarded, so a stray number still
+shows up instead of silently vanishing. The restriction is the point: the moment
+this takes arbitrary JSON it becomes a schema, and a schema has to be versioned,
+migrated, and validated across every store. Flat strings stay readable in a
+terminal forever.
+
+It is bounded on the server even though you supply it, because it arrives over
+the wire from a browser and a report is not somewhere for anyone to park a
+megabyte of keys.
+
 ### Styling
 
 Six CSS custom properties restyle everything. Set them on `:root` or any ancestor:

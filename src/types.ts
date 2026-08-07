@@ -13,8 +13,23 @@
 //            There is no snagboard cloud, no account, no phone-home.
 // ============================================================================
 
-/** What kind of report this is. Chosen by the reporter in the widget. */
+/**
+ * What kind of report this is. Chosen by the reporter in the widget.
+ *
+ * This is a CLOSED set, on purpose, and it is the one place where snagboard is
+ * opinionated about your product. Triage routes on it, the hold is configured
+ * per type, and deduplication only ever compares like with like, so an
+ * open-ended list of types would mean rules that cannot be written and
+ * duplicates that cannot be found.
+ *
+ * You can still show fewer of them, and call them whatever your users call
+ * them, with the widget's `types` prop. What you cannot do is invent a fifth,
+ * and that constraint is what makes everything downstream work.
+ */
 export type SnagType = "bug" | "tweak" | "feature" | "note";
+
+/** One choice in the composer. A bare SnagType means "use the default wording". */
+export type TypeOption = SnagType | { key: SnagType; label?: string; hint?: string };
 
 /**
  * Who should deal with it.
@@ -59,6 +74,17 @@ export interface SnagContext {
   userAgent: string;
   /** The page's recent JS/console errors, oldest first. */
   errors: CapturedError[];
+  /**
+   * Anything else YOUR app knows that would help whoever fixes this: plan tier,
+   * feature flags, tenant, build sha, which experiment they are in. Supplied by
+   * the host via the widget's `meta` prop, stored verbatim, shown on the board
+   * and in `snag show`, and never parsed or interpreted by snagboard.
+   *
+   * Strings only, and deliberately so. The moment this takes arbitrary JSON it
+   * becomes a schema, and a schema has to be versioned, migrated, and validated
+   * across every store. Flat strings stay readable in a terminal forever.
+   */
+  meta?: Record<string, string>;
 }
 
 /**

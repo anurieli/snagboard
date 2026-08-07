@@ -24,7 +24,7 @@
 // ============================================================================
 
 import { useEffect, useRef, useState } from "react";
-import type { SnagAdapter, Viewer } from "../types.js";
+import type { SnagAdapter, TypeOption, Viewer } from "../types.js";
 import { SnagComposer, SnagRecordingBar } from "./SnagComposer.js";
 import { useMediaCapture } from "./useMediaCapture.js";
 import { watchOutbox } from "./outbox.js";
@@ -46,6 +46,18 @@ export interface SnagWidgetProps {
   mode?: SnagMode;
   /** What screen this is. Free string, stored and shown, never parsed. */
   surface?: string;
+  /**
+   * Which choices the composer offers, and what to call them. Defaults to all
+   * four. `types={["bug", "feature"]}` shows two;
+   * `types={[{ key: "bug", label: "Something's broken" }]}` renames one.
+   */
+  types?: TypeOption[];
+  /**
+   * Extra facts about this user or build attached to every report, e.g.
+   * `meta={{ plan: user.plan, build: BUILD_SHA }}`. Pass a function for
+   * anything that changes between opening the composer and sending.
+   */
+  meta?: Record<string, string> | (() => Record<string, string>);
   /** Text on the tab and the composer heading. Default "Feedback". */
   label?: string;
   /** Which edge to dock against. Default "right". Ignored when mode is "inline". */
@@ -78,6 +90,8 @@ export function SnagWidget({
   adapter,
   mode = "tab",
   surface,
+  types,
+  meta,
   label = "Feedback",
   side = "right",
   maxImages = 4,
@@ -175,6 +189,8 @@ export function SnagWidget({
       adapter={adapter}
       media={media}
       surface={surface}
+      types={types}
+      meta={meta}
       title={label}
       maxImages={maxImages}
       capture={capture}
