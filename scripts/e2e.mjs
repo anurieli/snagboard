@@ -18,7 +18,7 @@ const handler = createSnagHandler({
   changelog: "# Changelog\n\n## v2\n- Rewrote the csv export to stream instead of buffering\n",
 });
 
-const submit = (type, text, errors = []) =>
+const submit = (type, text, errors = [], attachments = []) =>
   handler(
     new Request("https://app.test/api/snag/submit", {
       method: "POST",
@@ -26,7 +26,7 @@ const submit = (type, text, errors = []) =>
       body: JSON.stringify({
         type,
         text,
-        attachments: [],
+        attachments,
         context: {
           url: "https://app.test/settings",
           route: "/settings",
@@ -64,9 +64,35 @@ check("feature is held", feature.snag.pickableAt > Date.now() + 60_000);
 const shipped = await submit("bug", "the csv export buffers everything and is slow");
 check("changelog match is flagged", Boolean(shipped.snag.possiblyShipped), shipped.snag.possiblyShipped?.line);
 
-// 5. The CLI sees the same board.
+// 5. A report carrying a screen recording, uploaded the way the widget does it:
+//    blob first, then submit referencing the ref it got back.
+const uploaded = await handler(
+  new Request("https://app.test/api/snag/blobs", {
+    method: "POST",
+    headers: { "content-type": "video/webm" },
+    body: new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3, 4]),
+  }),
+).then((r) => r.json());
+check("a screen recording uploads", typeof uploaded.ref === "string", uploaded.ref);
+
+const withClip = await submit("bug", "the editor scrolls to the top every time I paste", [], [
+  { ref: uploaded.ref, kind: "screen", contentType: "video/webm", durationMs: 14_000 },
+]);
+check(
+  "the recording is attached with its duration",
+  withClip.snag.attachments[0]?.kind === "screen" && withClip.snag.attachments[0]?.durationMs === 14_000,
+);
+
+const served = await handler(new Request(`https://app.test/api/snag/blobs/${uploaded.ref}`));
+check("the recording plays back", served.status === 200 && served.headers.get("content-type") === "video/webm");
+
+// 6. The CLI sees the same board.
 const list = JSON.parse(snag("list"));
-check("CLI lists every report", list.items.length === 4, `${list.items.length} items`);
+check("CLI lists every report", list.items.length === 5, `${list.items.length} items`);
+check(
+  "the CLI shows the recording and how long it is",
+  execFileSync("node", [CLI, "show", withClip.snag.id, "--dir", dir], { encoding: "utf8" }).includes("screen 14s"),
+);
 
 // 6. `next` returns only safe work.
 const next = JSON.parse(snag("next"));
@@ -84,13 +110,18 @@ check(
   done.snag.duplicateCount === 1 && done.snag.comments.some((c) => c.body.includes("Also reported by")),
 );
 
-// 9. The next pickable item is the other agent-lane bug, not the held feature
-//    and not the duplicate.
+// 9. The queue drains in filing order, and never offers the held feature, the
+//    duplicate, or anything in the human lane.
 const after = JSON.parse(snag("next"));
 check("next moves on to the other agent-lane bug", after.snag?.id === shipped.snag.id, after.snag?.id);
 snag("done", after.snag.id, "-m", "already shipped, asked them to reload");
+
+const last = JSON.parse(snag("next"));
+check("next reaches the report with the recording", last.snag?.id === withClip.snag.id, last.snag?.id);
+snag("done", last.snag.id, "-m", "fixed the scroll anchor");
+
 const empty = JSON.parse(snag("next"));
-check("queue is empty once both are done", empty.snag === null, empty.snag?.id);
+check("queue is empty once the agent lane is worked", empty.snag === null, empty.snag?.id);
 
 // 10. doctor
 try {

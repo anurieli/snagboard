@@ -1,7 +1,7 @@
 {
   "name": "snagboard",
-  "version": "0.1.0",
-  "description": "A feedback tab for your app, and a board your coding agent can work. Reports land in your own database, split into what an agent can fix and what needs you.",
+  "version": "0.2.0",
+  "description": "A feedback widget for your app, and a board your coding agent can work. Tab, side panel, or inline. Reports land in your own database, split into what an agent can fix and what needs you.",
   "keywords": [
     "feedback",
     "bug-report",
@@ -75,17 +75,27 @@
   },
   "peerDependencies": {
     "html2canvas": "^1.4.1",
+    "modern-screenshot": "^4.4.39",
     "react": ">=18"
   },
   "peerDependenciesMeta": {
+    "modern-screenshot": {
+      "optional": true
+    },
     "html2canvas": {
       "optional": true
     }
   },
   "devDependencies": {
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
     "@types/node": "^22.10.2",
     "@types/react": "^19.0.2",
+    "@types/react-dom": "^19.2.4",
+    "fake-indexeddb": "^6.2.5",
+    "jsdom": "^30.0.1",
     "react": "^19.0.0",
+    "react-dom": "^19.2.8",
     "typescript": "^5.7.2",
     "vitest": "^2.1.8"
   },

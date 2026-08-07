@@ -51,13 +51,13 @@ export function createHttpAdapter(options: HttpAdapterOptions = {}): SnagAdapter
       }
     },
 
-    async uploadImage(blob, contentType) {
+    async upload(blob, contentType, kind) {
       const { ref } = await call<{ ref: string }>("/blobs", {
         method: "POST",
         headers: { "content-type": contentType },
         body: blob,
       });
-      return { ref, kind: "photo", contentType } satisfies Attachment;
+      return { ref, kind, contentType } satisfies Attachment;
     },
 
     async submit(submission: SnagSubmission) {
@@ -121,7 +121,7 @@ export function createHttpAdapter(options: HttpAdapterOptions = {}): SnagAdapter
       return (await call<{ snag: Snag }>(`/items/${id}/forward`, { method: "POST" })).snag;
     },
 
-    imageUrl(ref) {
+    attachmentUrl(ref) {
       return `${base}/blobs/${encodeURIComponent(ref)}`;
     },
   };

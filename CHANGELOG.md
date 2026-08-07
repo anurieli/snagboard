@@ -1,5 +1,105 @@
 # Changelog
 
+## 2026-08-07: 0.2.0, three presentations and things you can record
+
+Prompted by reading how Fragment (`~/code/fragment-cloud`) built its own feedback
+panel. Fragment put feedback in the sidebar rather than behind a floating tab,
+and captured things snagboard could not. Both of those turned out to be right.
+
+### The widget presents three ways
+
+`SnagWidget` gained one prop, `mode`:
+
+- **`"tab"`** the draggable edge tab. Unchanged, still the default, still needs
+  no space in the host's layout.
+- **`"panel"`** a full-height panel docked to an edge. For apps where feedback
+  is a destination rather than an overlay, and where reports run long.
+- **`"inline"`** the bare composer with no chrome and no positioning, for a
+  sidebar, drawer, or settings page the host already owns. This is Fragment's
+  shape, and the one that needed a real seam to support.
+
+The form itself moved into `SnagComposer`, which every mode renders. A report
+filed one way is the same object as a report filed another, through the same
+code path. `mode` changes the box and never the form, which is now rule 4 in
+CLAUDE.md. Passing `open`/`onOpenChange` drives it from the host's own nav and
+removes the built-in tab entirely.
+
+### Voice notes and screen recordings
+
+Some bugs are far cheaper to show than to describe. Both use the browser's own
+`MediaRecorder`, so neither adds a dependency, and both buttons are simply
+absent where the browser cannot record (WebViews, embedded browsers, plain
+HTTP) rather than failing when pressed.
+
+Screen recordings are capped at 30 seconds. The cap is the feature: an
+untrimmed four-minute clip is where a bug report goes to die. Starting one
+minimises the composer automatically, leaving a small bar behind to stop it,
+because otherwise the composer is in the picture.
+
+Dictation and voice notes are different things and both stayed. Dictation puts
+*words* in the report, which triage, deduplication, and the changelog check can
+all read. A voice note attaches *audio*, which none of them can. One is input,
+the other is evidence. Text is still required to send, because a report made of
+audio alone cannot be deduplicated against anything.
+
+### The outbox
+
+Feedback gets filed at the moment the app is misbehaving, and sometimes the
+reason the report will not send is the reason they are filing it. A failed send
+now goes into IndexedDB and retries on window focus and on reconnect. IndexedDB
+rather than localStorage because the queue holds blobs. Where there is no
+IndexedDB (private mode, some WebViews) the composer falls back to keeping every
+word on screen. Reports are dropped only after six failed attempts or seven
+days, and never silently in between.
+
+### modern-screenshot replaces html2canvas as the recommendation
+
+html2canvas cannot parse `oklch()` or `lab()`, and Tailwind v4 emits `oklch` for
+every default colour, so the previous recommendation returned a blank or broken
+image on a large share of modern apps. `modernScreenshotCapture(domToPng)` is
+now the documented path; `html2canvasCapture` remains exported for hosts that
+already ship it. Both now exclude `[data-snag-ignore]`, so the composer is never
+in its own screenshot.
+
+### Also
+
+- `Attachment.kind` gained `voice` and `screen`, plus an optional `durationMs`.
+  The board plays recordings in place with the duration on the label, because
+  nobody opens a clip to find out whether it is the one they need. `snag show`
+  prints the kind and length.
+- `SnagAdapter.uploadImage` is now `upload(blob, contentType, kind)` and
+  `imageUrl` is now `attachmentUrl`, since neither is image-only any more.
+- Recordings get their own server limit (`limits.recordingBytes`, 48MB) apart
+  from images (8MB). One shared ceiling would either reject recordings or wave
+  through enormous images.
+- The blob endpoint accepts `audio/*` and `video/*`. That allowlist is the
+  perimeter for an endpoint that takes bytes from anyone with a session.
+- Attachment `kind` and `contentType` arriving from a client are now validated.
+  An unrecognised kind normalises to `photo` rather than dropping the
+  attachment: mislabelled is cosmetic, discarded is a lost report.
+- **Fixed:** the file store mapped content types to extensions non-uniquely, so
+  a voice note (`audio/webm`) and a screen recording (`video/webm`) collided and
+  one read back as the other. It also ignored the `;codecs=opus` parameter
+  `MediaRecorder` actually emits, storing both as unplayable `.bin`. Now a
+  bijection, with the codec parameter stripped before lookup.
+- **Fixed:** `setPointerCapture` is now guarded. It is missing in some embedded
+  browsers, and losing the drag gesture over it was avoidable.
+
+### Verified
+
+124 unit tests, up from 91. The new ones cover the outbox against a real
+IndexedDB (`fake-indexeddb`), including that overlapping `focus` and `online`
+triggers cannot send the same report twice, and **the React components rendered
+for the first time** (`jsdom` + Testing Library, 16 tests): all three modes, the
+drag-versus-tap threshold, the controlled `open`, the submit payload, the outbox
+fallback, the no-IndexedDB fallback, and the degradation where the browser
+cannot record. The end-to-end script additionally drives a screen recording
+through upload, submit, playback, and `snag show`.
+
+Known limits unchanged, plus: the blob route does not implement HTTP Range, so
+seeking within a recording relies on the browser buffering the whole clip. Fine
+for 30 seconds, not fine if you raise the cap a lot.
+
 ## 2026-08-03: 0.1.0, the first version
 
 The feedback widget from LifeGuide, rebuilt as a standalone open-source package with the thing that was missing: a board an AI coding agent can actually work.

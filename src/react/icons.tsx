@@ -66,6 +66,21 @@ export const IconPerson = (p: SVGProps<SVGSVGElement>) => (
     <circle cx="12" cy="7" r="4" />
   </svg>
 );
+export const IconMonitor = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}>
+    <rect width="20" height="14" x="2" y="3" rx="2" />
+    <path d="M8 21h8M12 17v4" />
+  </svg>
+);
+export const IconStop = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><rect width="12" height="12" x="6" y="6" rx="1.5" /></svg>
+);
+export const IconMinimise = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="M5 12h14" /></svg>
+);
+export const IconPlay = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base} {...p}><path d="m6 3 14 9-14 9V3Z" /></svg>
+);
 export const IconExternal = (p: SVGProps<SVGSVGElement>) => (
   <svg {...base} {...p}>
     <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />

@@ -88,9 +88,24 @@ export const DEFAULT_LIMITS = {
   /** Longer reports are truncated, not rejected: never lose someone's words to a limit. */
   textChars: 10_000,
   attachments: 6,
+  /** Images. Generous: a full-page retina PNG is bigger than people expect. */
   blobBytes: 8 * 1024 * 1024,
+  /**
+   * Voice notes and screen recordings, which are an order of magnitude larger.
+   * Thirty seconds of VP9 screen capture is usually 2-6MB, but a busy page with
+   * video on it can be several times that, and a rejected recording is a report
+   * the person will not file twice.
+   */
+  recordingBytes: 48 * 1024 * 1024,
   listLimit: 500,
 };
+
+/** What the blob endpoint will store, and which limit applies to each. */
+function blobPolicy(contentType: string): "image" | "recording" | null {
+  if (contentType.startsWith("image/")) return "image";
+  if (contentType.startsWith("audio/") || contentType.startsWith("video/")) return "recording";
+  return null;
+}
 
 const JSON_HEADERS = { "content-type": "application/json" };
 
@@ -180,13 +195,19 @@ export function createSnagHandler(config: SnagServerConfig) {
       return json({ viewer });
     }
 
-    // POST /blobs: upload an image, get an opaque ref back.
+    // POST /blobs: upload an image, voice note, or screen recording, get an
+    // opaque ref back. Nothing else is storable: this endpoint takes anonymous
+    // bytes from anyone with a session, so the type allowlist is the perimeter.
     if (segments[0] === "blobs" && segments.length === 1 && method === "POST") {
       const contentType = request.headers.get("content-type") ?? "application/octet-stream";
-      if (!contentType.startsWith("image/")) return badRequest("images only");
+      const policy = blobPolicy(contentType);
+      if (!policy) return badRequest("images, audio, and video only");
       const buffer = new Uint8Array(await request.arrayBuffer());
       if (buffer.byteLength === 0) return badRequest("empty body");
-      if (buffer.byteLength > limits.blobBytes) return badRequest("image too large");
+      const cap = policy === "image" ? limits.blobBytes : limits.recordingBytes;
+      if (buffer.byteLength > cap) {
+        return badRequest(policy === "image" ? "image too large" : "recording too large");
+      }
       const ref = await config.store.putBlob(buffer, contentType);
       return json({ ref, contentType });
     }
@@ -240,10 +261,22 @@ export function createSnagHandler(config: SnagServerConfig) {
         userAgent: String(body.context?.userAgent ?? ""),
         errors: Array.isArray(body.context?.errors) ? body.context.errors.slice(-25) : [],
       };
-      const attachments = (Array.isArray(body.attachments) ? body.attachments : []).slice(
-        0,
-        limits.attachments,
-      );
+      // Refs are minted by the store above, but `kind` and `contentType` come
+      // straight from the client, and the board renders on `kind`. Anything
+      // unrecognised becomes a photo rather than being dropped: a mislabelled
+      // attachment is a cosmetic problem, a discarded one is a lost report.
+      const attachments = (Array.isArray(body.attachments) ? body.attachments : [])
+        .slice(0, limits.attachments)
+        .filter((a): a is NonNullable<typeof a> => Boolean(a) && typeof a.ref === "string")
+        .map((a) => ({
+          ref: a.ref,
+          kind: (["photo", "shot", "voice", "screen"] as const).includes(a.kind) ? a.kind : "photo",
+          contentType: typeof a.contentType === "string" ? a.contentType : "application/octet-stream",
+          durationMs:
+            typeof a.durationMs === "number" && Number.isFinite(a.durationMs)
+              ? Math.max(0, Math.round(a.durationMs))
+              : undefined,
+        }));
 
       const decision = triage(
         { type: body.type, text, context, attachments, wantsHuman: body.wantsHuman },

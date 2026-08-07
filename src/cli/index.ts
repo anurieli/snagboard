@@ -251,8 +251,13 @@ function detail(snag: Snag): string {
   if (snag.claimedBy) lines.push(`  claimed   ${snag.claimedBy}`);
   if (snag.forward) lines.push(`  tracker   ${snag.forward.identifier ?? snag.forward.provider} ${snag.forward.url}`);
   if (snag.attachments.length > 0) {
-    lines.push("", paint(DIM, `images (${snag.attachments.length})`));
-    for (const attachment of snag.attachments) lines.push(`  ${attachment.kind}  ${attachment.ref}`);
+    lines.push("", paint(DIM, `attachments (${snag.attachments.length})`));
+    for (const attachment of snag.attachments) {
+      // An agent cannot watch a recording, so the duration is the useful part:
+      // it says whether this is worth asking a person to look at.
+      const seconds = attachment.durationMs ? ` ${Math.round(attachment.durationMs / 1000)}s` : "";
+      lines.push(`  ${attachment.kind.padEnd(6)}${seconds.padEnd(5)} ${attachment.ref}`);
+    }
   }
   if (snag.context.errors.length > 0) {
     lines.push("", paint(DIM, `errors the page threw (${snag.context.errors.length})`));

@@ -35,12 +35,33 @@ export interface FileStoreOptions {
   dir?: string;
 }
 
+// The file store has nowhere to put a content type except the filename, so the
+// map has to be a bijection: `audio/webm` and `video/webm` cannot both be
+// `.webm` or a voice note reads back as a video. `.weba` is the standard
+// extension for WebM audio and exists for exactly this reason.
 const EXT_BY_TYPE: Record<string, string> = {
   "image/png": "png",
   "image/jpeg": "jpg",
   "image/webp": "webp",
   "image/gif": "gif",
+  "audio/webm": "weba",
+  "audio/ogg": "oga",
+  "audio/mpeg": "mp3",
+  "audio/mp4": "m4a",
+  "audio/wav": "wav",
+  "video/webm": "webm",
+  "video/mp4": "mp4",
+  "video/quicktime": "mov",
 };
+
+/**
+ * MediaRecorder reports `audio/webm;codecs=opus`, not `audio/webm`. The codec
+ * matters to the encoder and to nothing else here, so the lookup uses the base
+ * type. Getting this wrong is how a voice note becomes an unplayable `.bin`.
+ */
+function baseType(contentType: string): string {
+  return contentType.split(";")[0].trim().toLowerCase();
+}
 
 /** Reject anything that could escape the blob directory. Refs we mint are safe; refs off the wire are not. */
 function safeRef(ref: string): string | null {
@@ -134,7 +155,7 @@ export function fileStore(options: FileStoreOptions = {}): SnagStore {
 
     async putBlob(data, contentType) {
       await ensure();
-      const ext = EXT_BY_TYPE[contentType] ?? "bin";
+      const ext = EXT_BY_TYPE[baseType(contentType)] ?? "bin";
       const ref = `${newId()}.${ext}`;
       await writeFile(path.join(blobsDir, ref), data);
       return ref;

@@ -26,6 +26,7 @@ This returns one snag or `{"snag": null, "remaining": 0}`. Whatever comes back i
 Then:
 
 1. **Read it properly.** `text` is the reporter's own words, unmodified. `context.errors` usually contains the stack trace that tells you exactly where to look. `context.route` tells you which page.
+   `attachments` may include a `screen` recording or a `voice` note. You cannot watch or listen to either, so treat them as evidence a person can check, not as something you are missing: work from the words and the stack trace. If they are the only substance in the report and the text alone is not actionable, say so and hand it over (`npx snag lane <id> human`) rather than guessing at what the clip shows.
 2. **Check the warnings.** If `possiblyShipped` or `possiblyFixedBy` is set, the thing may already be fixed and the reporter may be on a stale build. Verify before you build anything. If it is already fixed, close it with a note saying so rather than changing code.
 3. **Claim it** if the work will take more than a moment: `npx snag claim <id>`.
 4. **Fix it**, following the host project's own conventions, tests, and commit rules.

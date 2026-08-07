@@ -134,6 +134,25 @@ function contractTests(name: string, make: () => Promise<SnagStore>) {
       await store.init?.();
       expect(await store.getBlob("missing.png")).toBeNull();
     });
+
+    it("tells a voice note apart from a screen recording", async () => {
+      // Both are WebM. A store that collapses them serves a voice note as a
+      // video, which no browser will play.
+      const store = await make();
+      await store.init?.();
+      const audio = await store.putBlob(new Uint8Array([1]), "audio/webm");
+      const video = await store.putBlob(new Uint8Array([2]), "video/webm");
+      expect((await store.getBlob(audio))?.contentType).toBe("audio/webm");
+      expect((await store.getBlob(video))?.contentType).toBe("video/webm");
+    });
+
+    it("ignores the codec parameter MediaRecorder adds", async () => {
+      const store = await make();
+      await store.init?.();
+      const ref = await store.putBlob(new Uint8Array([1]), "audio/webm;codecs=opus");
+      const loaded = await store.getBlob(ref);
+      expect(loaded?.contentType).toMatch(/^audio\/webm/);
+    });
   });
 }
 

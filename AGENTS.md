@@ -24,9 +24,14 @@ This is the only decision with a wrong answer.
 
 ```bash
 npm i snagboard
-# only if the user wants page screenshots:
-npm i html2canvas
+# only if the user wants the one-tap page screenshot:
+npm i modern-screenshot
 ```
+
+Do NOT reach for `html2canvas` instead. It cannot parse `oklch()` or `lab()`,
+Tailwind v4 emits `oklch` for every default colour, and the result is a blank or
+broken screenshot on most modern apps. Voice notes and screen recordings need
+nothing installed: they use the browser's own `MediaRecorder`.
 
 ### Step 2. Scaffold
 
@@ -94,6 +99,22 @@ export function Providers({ children }) {
 
 `installErrorBuffer()` must run once at app start. Without it, reports carry no JS errors, which is most of their value.
 
+**Pick a presentation.** Default `mode="tab"` needs no space in the host's
+layout and is the safe choice when you do not know the app well. If the app
+already has a sidebar, drawer, or settings page and the user wants feedback to
+live there, use `mode="inline"` and render it inside that container yourself:
+
+```tsx
+<SnagWidget adapter={snag} mode="inline" />                       // in their own chrome
+<SnagWidget adapter={snag} mode="panel" />                        // full-height docked panel
+<SnagWidget adapter={snag} mode="panel" open={o} onOpenChange={setO} />  // driven by their nav
+```
+
+All three render the same composer and produce identical reports. Passing `open`
+removes the built-in tab, so the host's own button is the only way in. Do not
+build a second composer, and do not fork the component to change the container:
+if a presentation is missing, that is a change to `SnagWidget`, not a copy of it.
+
 ### Step 5. Mount the board
 
 Any route. It takes no routing dependency, and it is safe on a page any user can reach because non-owners only ever see their own reports.
@@ -135,7 +156,11 @@ Locally, neither is needed: the CLI reads `.snag/` directly.
 | The widget never appears | It renders nothing when there is no viewer. Same cause. Also check it is inside the signed-in tree. |
 | The board is empty for the owner | `isOwner` is false. It is a boolean you compute; snagboard does not infer it. |
 | Reports have no errors attached | `installErrorBuffer()` was never called, or was called on the server. |
-| No camera button | Expected. Pass `capture={html2canvasCapture(html2canvas)}`. |
+| No camera button | Expected. Pass `capture={modernScreenshotCapture(domToPng)}`. |
+| Screenshots come back blank | `html2canvas` on a Tailwind v4 app. Switch to `modern-screenshot`. |
+| No voice or screen recording buttons | The browser has no `MediaRecorder` or `getDisplayMedia`. Expected in WebViews, embedded browsers, and over plain HTTP. Not a bug to fix. |
+| Recordings rejected as too large | `limits.recordingBytes`, not `limits.blobBytes`. They are separate on purpose. |
+| A voice note will not play back | The store collapsed `audio/webm` and `video/webm` onto one extension. Both must round-trip distinctly. |
 | Reports vanish after deploy | `fileStore` on serverless. Move to `sqlStore`. |
 | CLI says no board found | Not in the directory holding `.snag/`, and `SNAG_URL` is not set. |
 

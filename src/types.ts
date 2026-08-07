@@ -62,7 +62,7 @@ export interface SnagContext {
 }
 
 /**
- * A pointer to a stored image. OPAQUE. No component, and no code outside the
+ * A pointer to a stored file. OPAQUE. No component, and no code outside the
  * store that minted it, may parse this string. A file store hands back a
  * filename, a Convex store hands back a storage id, an S3 store hands back a
  * key. That rule is what keeps any one backend's storage model from leaking
@@ -71,11 +71,23 @@ export interface SnagContext {
  */
 export type AttachmentRef = string;
 
+/**
+ * What kind of evidence this is, which is also how the board renders it.
+ *
+ * `photo`  the reporter attached an image themselves.
+ * `shot`   a capture of the page, taken by the widget.
+ * `voice`  the reporter talked instead of typing.
+ * `screen` a recording of them reproducing it. The single highest-signal
+ *          artifact in a bug report, and the reason the composer can minimise.
+ */
+export type AttachmentKind = "photo" | "shot" | "voice" | "screen";
+
 export interface Attachment {
   ref: AttachmentRef;
-  /** `photo` = the reporter attached it. `shot` = a capture of the page. */
-  kind: "photo" | "shot";
+  kind: AttachmentKind;
   contentType: string;
+  /** Recordings only. Shown on the board so nobody opens a 30-second clip blind. */
+  durationMs?: number;
 }
 
 /** Who filed it, or who is looking at the board. */
@@ -244,7 +256,8 @@ export interface TriageResult {
  */
 export interface SnagAdapter {
   viewer(): Promise<Viewer | null>;
-  uploadImage(blob: Blob, contentType: string): Promise<Attachment>;
+  /** Store one image, voice note, or screen recording and get an opaque ref back. */
+  upload(blob: Blob, contentType: string, kind: AttachmentKind): Promise<Attachment>;
   submit(submission: SnagSubmission): Promise<Snag>;
   list(filter?: SnagFilter): Promise<Snag[]>;
   get?(id: string): Promise<Snag | null>;
@@ -252,6 +265,6 @@ export interface SnagAdapter {
   setLane?(id: string, lane: SnagLane): Promise<Snag | null>;
   comment?(id: string, body: string): Promise<Snag | null>;
   forward?(id: string): Promise<Snag | null>;
-  /** Turn an opaque ref into something an <img src> can use. */
-  imageUrl(ref: AttachmentRef): string;
+  /** Turn an opaque ref into something an `<img>`, `<audio>`, or `<video>` src can use. */
+  attachmentUrl(ref: AttachmentRef): string;
 }

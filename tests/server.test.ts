@@ -352,6 +352,88 @@ describe("blobs", () => {
     );
     expect(big.status).toBe(400);
   });
+
+  it("accepts voice notes and screen recordings", async () => {
+    const { handler } = setup();
+    for (const contentType of ["audio/webm", "video/webm", "audio/mp4", "video/mp4"]) {
+      const response = await handler(
+        new Request(`${BASE}/blobs`, {
+          method: "POST",
+          headers: { "content-type": contentType },
+          body: new Uint8Array([1, 2, 3]),
+        }),
+      );
+      expect(response.status, contentType).toBe(200);
+    }
+  });
+
+  it("holds recordings to their own, larger, limit", async () => {
+    // A 30-second screen capture dwarfs any screenshot, so one shared ceiling
+    // would either reject recordings or wave through enormous images.
+    const handler = createSnagHandler({
+      store: memoryStore(),
+      resolveViewer: () => OWNER,
+      limits: { blobBytes: 4, recordingBytes: 16 },
+    });
+    const send = (contentType: string, size: number) =>
+      handler(
+        new Request(`${BASE}/blobs`, {
+          method: "POST",
+          headers: { "content-type": contentType },
+          body: new Uint8Array(size),
+        }),
+      );
+
+    expect((await send("image/png", 8)).status).toBe(400);
+    expect((await send("video/webm", 8)).status).toBe(200);
+    expect((await send("video/webm", 32)).status).toBe(400);
+  });
+});
+
+describe("attachment metadata", () => {
+  it("keeps the kind and duration the widget reported", async () => {
+    const { handler } = setup();
+    const response = await post("/submit", {
+      ...submitBody(),
+      attachments: [
+        { ref: "a1", kind: "screen", contentType: "video/webm", durationMs: 12_400 },
+        { ref: "a2", kind: "voice", contentType: "audio/webm", durationMs: 3_100 },
+      ],
+    });
+    const { snag } = (await (await handler(response)).json()) as { snag: Snag };
+    expect(snag.attachments.map((a) => a.kind)).toEqual(["screen", "voice"]);
+    expect(snag.attachments[0].durationMs).toBe(12_400);
+  });
+
+  it("normalises an unrecognised kind rather than dropping the attachment", async () => {
+    const { handler } = setup();
+    const response = await post("/submit", {
+      ...submitBody(),
+      attachments: [
+        { ref: "a1", kind: "../../etc/passwd", contentType: "video/webm" },
+        { ref: "a2" },
+        { kind: "photo" },
+        null,
+      ],
+    });
+    const { snag } = (await (await handler(response)).json()) as { snag: Snag };
+    // Two survive (the two with a ref), both normalised. The refless ones and
+    // the null are not attachments at all.
+    expect(snag.attachments).toEqual([
+      { ref: "a1", kind: "photo", contentType: "video/webm", durationMs: undefined },
+      { ref: "a2", kind: "photo", contentType: "application/octet-stream", durationMs: undefined },
+    ]);
+  });
+
+  it("ignores a nonsense duration", async () => {
+    const { handler } = setup();
+    const response = await post("/submit", {
+      ...submitBody(),
+      attachments: [{ ref: "a1", kind: "voice", contentType: "audio/webm", durationMs: "ages" }],
+    });
+    const { snag } = (await (await handler(response)).json()) as { snag: Snag };
+    expect(snag.attachments[0].durationMs).toBeUndefined();
+  });
 });
 
 describe("redaction", () => {

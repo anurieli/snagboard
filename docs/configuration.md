@@ -152,19 +152,27 @@ Forwarding is fire-and-forget. A tracker outage never slows a submission or show
 | `limits.textChars` | `10000` | Longer reports are **truncated, not rejected**. Never lose someone's words to a limit. |
 | `limits.attachments` | `6` | Per report, server side. |
 | `limits.blobBytes` | 8 MB | Per image. |
+| `limits.recordingBytes` | 48 MB | Per voice note or screen recording. Recordings get their own, much larger ceiling: one shared limit would either reject recordings or wave through enormous images. |
 | `limits.listLimit` | `500` | Ceiling on any list call. |
 
-### Widget appearance
+### How the widget presents itself
 
 | Prop | Default | |
 |---|---|---|
-| `label` | `"Feedback"` | Text on the tab. |
-| `side` | `"right"` | Which edge it docks to. |
+| `mode` | `"tab"` | `"tab"` a draggable edge tab, `"panel"` a full-height docked panel, `"inline"` bare composer for chrome you already own. The one setting worth deciding deliberately. |
+| `open` / `onOpenChange` | none | Drive the open state from your own nav. Supplying `open` removes the built-in tab entirely. |
+| `label` | `"Feedback"` | Text on the tab and the composer heading. |
+| `side` | `"right"` | Which edge it docks to. Ignored in `"inline"`. |
 | `surface` | none | A free string naming the screen. Stored, shown, never parsed. |
-| `maxImages` | `4` | Client-side cap. |
+| `maxImages` | `4` | Client-side cap. Recordings are counted separately. |
 | `capture` | none | Screenshot function. Absent means no camera button. |
+| `screenLimitSeconds` | `30` | Longest screen recording. |
 | `hideHumanFlag` | `false` | Hides the "a person should look at this" checkbox. |
-| `enabled` | `true` | False renders nothing at all. |
+| `enabled` | `true` | False renders nothing at all, and never even asks who the viewer is. |
+
+Which mode is right is a property of your app, not of snagboard. Tab when you do
+not want to touch your chrome. Panel when feedback is a real destination and
+reports run long. Inline when you already have a sidebar or drawer to put it in.
 
 ### Styling
 
@@ -194,7 +202,17 @@ Also available: `--sb-bg-2`, `--sb-agent`, `--sb-human`, `--sb-danger`, `--sb-ra
 
 ## 3. It works without you touching it
 
-If you supply `resolveViewer` and `store` and nothing else, you get: four report types, automatic page context, the seven triage rules, a 24h hold on tweaks and features, duplicate linking, the two-lane board with filters and comments, the full CLI against `.snag/`, and light and dark themes. That is the intended install.
+If you supply `resolveViewer` and `store` and nothing else, you get: four report
+types, automatic page context, dictation, voice notes, screen recordings capped
+at 30s, the outbox that retries a failed send, the seven triage rules, a 24h
+hold on tweaks and features, duplicate linking, the two-lane board with filters
+and comments, the full CLI against `.snag/`, and light and dark themes. That is
+the intended install.
+
+Two things are absent by default and are meant to be: **screenshots** need a
+`capture` function, because snagboard will not choose a screenshot library for
+you, and **forwarding** needs a `forward` function, because nothing should
+appear in your tracker without you asking for it.
 
 ---
 
@@ -214,6 +232,12 @@ Things that are deliberately not configurable. Each of these is a stance, not an
 
 **`AttachmentRef` is opaque.** No component and no code outside the store that minted it may parse it. A file store returns a filename, a SQL store returns a key. This is what stops one backend's storage model leaking into the component tree, and it is the load-bearing constraint of the whole design.
 
-**Long reports are truncated, never rejected.** Losing what someone typed is the one unforgivable bug in a feedback tool. The composer also keeps your text on screen when a submit fails.
+**Long reports are truncated, never rejected.** Losing what someone typed is the one unforgivable bug in a feedback tool. A failed send is queued in IndexedDB and retried on focus and on reconnect; where there is no IndexedDB to queue into, the composer keeps every word on screen instead. There is no configuration that turns this off.
+
+**All three presentations render the same composer.** `mode` changes the box, never the form. A tab-filed report and a panel-filed report are the same object, with the same context, through the same code path, so there is one place to fix a bug in it and no mode that quietly captures less.
+
+**Screen recordings are capped.** Thirty seconds by default, and the number is changeable but the cap is not removable. An untrimmed four-minute clip is where a bug report goes to die: nobody watches it, and the ten seconds that mattered are somewhere in the middle.
+
+**The composer gets out of the way to record.** Starting a screen recording minimises it automatically. This is not a preference: a composer sitting in the recording is the failure mode the affordance exists to prevent.
 
 **There is no snagboard cloud.** No account, no phone-home, no telemetry, no hosted option. Your data never leaves your infrastructure. This is not a free tier waiting to become paid.

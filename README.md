@@ -30,9 +30,10 @@ What none of them do is put the queue somewhere an agent can work it. That is th
 
 | | |
 |---|---|
-| **The tab** | Draggable, remembers where you put it, docks to either edge. Tap to open. |
-| **The composer** | Four types, dictation where the browser supports it, paste or attach up to four images, one-tap page screenshot. |
+| **Three presentations** | An edge tab, a docked side panel, or an inline block inside chrome you already own. One prop, same composer. |
+| **The composer** | Four types, dictation, paste or attach images, one-tap page screenshot, a voice note, and a screen recording. |
 | **Captured for free** | URL, route, title, viewport, user agent, and the last 25 JS errors the page threw. |
+| **The outbox** | A report that fails to send is queued in IndexedDB and retried on focus and reconnect, not lost. |
 | **The board** | Two lanes, three states, filters, comment threads, and the reason each item landed where it did. |
 | **Triage** | Seven ordered rules decide agent-or-human. Override any of them, or replace the set. |
 | **The hold** | Tweaks and features soak for 24h before an agent may pick them up, so duplicates and second opinions arrive first. Bugs are pickable immediately. |
@@ -85,6 +86,31 @@ installErrorBuffer(); // once, at app start
 <SnagWidget adapter={snag} />;
 ```
 
+#### Pick a presentation
+
+The form is identical in all three. Only the box around it differs, so a report
+filed one way is the same object as a report filed another.
+
+```tsx
+<SnagWidget adapter={snag} />                  // "tab": a draggable edge tab (default)
+<SnagWidget adapter={snag} mode="panel" />     // a full-height panel docked to the edge
+<SnagWidget adapter={snag} mode="inline" />    // just the composer, in your own sidebar
+```
+
+- **tab** is right when you do not want to touch your app's chrome. It floats
+  above everything and needs no space in your layout.
+- **panel** is right when feedback is a real destination in your app rather than
+  an overlay, and when reports tend to be long. There is more room to type.
+- **inline** is right when you already have a sidebar, a drawer, or a settings
+  page to put it in. It renders no launcher and no positioning: you decide
+  where it lives and when it is visible.
+
+Drive it from your own nav by passing `open`, which replaces the built-in tab:
+
+```tsx
+<SnagWidget adapter={snag} mode="panel" open={open} onOpenChange={setOpen} />
+```
+
 ### 3. Mount the board
 
 ```tsx
@@ -97,14 +123,37 @@ That is the whole install. The board is safe to put on a page any user can reach
 
 ### Optional: screenshots
 
-snagboard does not import `html2canvas`, so a host that does not want it never pays for it and a host that does not install it never has its build broken. Pass it in:
+snagboard imports no screenshot library, so a host that does not want one never
+pays for it and a host that does not install one never has its build broken.
+Pass it in:
 
 ```tsx
-import html2canvas from "html2canvas";
-import { html2canvasCapture } from "snagboard/react";
+import { domToPng } from "modern-screenshot";
+import { modernScreenshotCapture } from "snagboard/react";
 
-<SnagWidget adapter={snag} capture={html2canvasCapture(html2canvas)} />;
+<SnagWidget adapter={snag} capture={modernScreenshotCapture(domToPng)} />;
 ```
+
+Use `modern-screenshot`, not `html2canvas`. html2canvas cannot parse `oklch()`
+or `lab()` colours, and Tailwind v4 emits `oklch` for every default colour, so
+on a large share of modern apps it returns a blank or broken image.
+`html2canvasCapture` is still exported for hosts that already ship it.
+
+Leave `capture` off and the camera button simply does not render. Everything
+else, including attaching a screenshot taken by the OS, works the same.
+
+### Voice notes and screen recordings
+
+Nothing to install. Both use the browser's own `MediaRecorder`, so both buttons
+appear on their own where the browser supports them and are absent where it does
+not (WebViews, embedded browsers, plain HTTP).
+
+Screen recordings are capped at 30 seconds by default, which is the feature and
+not a limitation: an untrimmed four-minute clip is where a bug report goes to
+die. Change it with `screenLimitSeconds`.
+
+Starting a screen recording minimises the composer automatically, because
+otherwise the composer is in the picture. A small bar stays behind to stop it.
 
 Without it, the camera button is not rendered and everything else is unchanged.
 

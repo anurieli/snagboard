@@ -135,15 +135,17 @@ export async function runInit(options: InitOptions): Promise<void> {
     await write(path.join(base, "app/feedback/page.tsx"), BOARD_PAGE);
   }
 
-  const mountSnippet = `import { SnagWidget } from "snagboard/react";
-import { installErrorBuffer } from "snagboard/react";
+  const mountSnippet = `import { SnagWidget, installErrorBuffer } from "snagboard/react";
 import { snag } from "@/lib/snag";
 import "snagboard/styles.css";
 
 // once, at app start (a client component or a useEffect in your root layout)
 installErrorBuffer();
 
-// inside your authenticated shell, anywhere in the tree
+// inside your authenticated shell, anywhere in the tree.
+// mode="tab" (default) floats over your app and needs no layout space.
+// mode="panel" docks a full-height panel; mode="inline" drops the bare
+// composer into a sidebar or drawer you already have.
 <SnagWidget adapter={snag} />`;
 
   const result = {
@@ -151,7 +153,7 @@ installErrorBuffer();
     written,
     skipped,
     next: [
-      "npm i snagboard (and optionally html2canvas for screenshots)",
+      "npm i snagboard (and optionally modern-screenshot for page screenshots)",
       framework === "next-app"
         ? "edit the resolveViewer TODO in app/api/snag/[...route]/route.ts"
         : "mount createSnagHandler from snagboard/server on a catch-all route",
@@ -183,7 +185,7 @@ installErrorBuffer();
   console.log(mountSnippet.replace(/^/gm, "  "));
   console.log(`
 Next:
-  1. npm i snagboard          ${framework === "next-app" ? "(and html2canvas if you want screenshots)" : ""}
+  1. npm i snagboard          ${framework === "next-app" ? "(and modern-screenshot if you want page screenshots)" : ""}
   2. replace the resolveViewer TODO with your real auth
   3. npx snag doctor
   4. npx snag next --json     ← what your agent runs

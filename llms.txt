@@ -6,6 +6,10 @@ Install: `npm i snagboard` then `npx snag init`.
 
 The install is two config values (`resolveViewer`, `store`) and two mount points (`installErrorBuffer()` at app start, `<SnagWidget adapter={...} />` inside the signed-in tree). The board is `<SnagBoard adapter={...} />` on any route.
 
+The widget presents three ways via one `mode` prop, all rendering the same composer: `"tab"` (default, a draggable edge tab that needs no layout space), `"panel"` (a full-height panel docked to an edge), and `"inline"` (the bare composer, for a sidebar or drawer the host already has). Pass `open`/`onOpenChange` to drive it from the host's own navigation instead of the built-in tab.
+
+The composer captures words, images, an optional page screenshot, a voice note, and a screen recording capped at 30 seconds. Recordings use the browser's own `MediaRecorder` and need no dependency; the page screenshot needs `modern-screenshot` passed in by the host (not `html2canvas`, which cannot parse the `oklch()` colours Tailwind v4 emits). A send that fails is queued in IndexedDB and retried on focus and reconnect rather than lost.
+
 The agent loop is `npx snag next --json` → fix it → `npx snag done <id> -m "note"`. `next` only returns work that is safe to start: the hold has expired, it is not a duplicate, it is unclaimed, and it is in the agent lane.
 
 Key behaviours: seven ordered triage rules decide the lane and record why; tweaks and features hold for 24h before becoming pickable so duplicates arrive first; repeat reports of the same thing are linked rather than forwarded twice; reports matching a recent changelog line are flagged as possibly already shipped. All of it is deterministic string work, with no model anywhere in the capture path.

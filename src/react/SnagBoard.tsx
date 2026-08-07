@@ -22,7 +22,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Snag, SnagAdapter, SnagLane, SnagStatus, SnagType } from "../types.js";
 import { holdRemaining } from "../core/hold.js";
-import { IconCheck, IconExternal, IconPerson, IconRobot, IconSpinner } from "./icons.js";
+import {
+  IconCheck,
+  IconExternal,
+  IconMic,
+  IconMonitor,
+  IconPerson,
+  IconRobot,
+  IconSpinner,
+} from "./icons.js";
+import { formatSeconds } from "./useMediaCapture.js";
 
 const LANES: { key: SnagLane | "all"; label: string }[] = [
   { key: "agent", label: "Agent can fix" },
@@ -189,6 +198,10 @@ function SnagCard({
 }) {
   const [comment, setComment] = useState("");
   const held = holdRemaining(snag);
+  // Images tile; recordings get a player each. Splitting here keeps the render
+  // below flat rather than branching per attachment inside one list.
+  const images = snag.attachments.filter((a) => a.kind === "photo" || a.kind === "shot");
+  const recordings = snag.attachments.filter((a) => a.kind === "voice" || a.kind === "screen");
 
   const setStatus = (status: SnagStatus) =>
     adapter.setStatus ? onAct(snag.id, () => adapter.setStatus!(snag.id, status)) : undefined;
@@ -271,18 +284,40 @@ function SnagCard({
         </div>
       )}
 
-      {snag.attachments.length > 0 && (
+      {images.length > 0 && (
         <div className="sb-card-images">
-          {snag.attachments.map((attachment) => (
+          {images.map((attachment) => (
             <a
               key={attachment.ref}
-              href={adapter.imageUrl(attachment.ref)}
+              href={adapter.attachmentUrl(attachment.ref)}
               target="_blank"
               rel="noreferrer"
               title={attachment.kind === "shot" ? "Screenshot of the page" : "Attached image"}
             >
-              <img src={adapter.imageUrl(attachment.ref)} alt={attachment.kind} />
+              <img src={adapter.attachmentUrl(attachment.ref)} alt={attachment.kind} />
             </a>
+          ))}
+        </div>
+      )}
+
+      {/* Recordings play in place. Nobody opens a clip in a new tab to find out
+          whether it is the one they need, so `preload="metadata"` and the
+          duration on the label are what make them worth attaching at all. */}
+      {recordings.length > 0 && (
+        <div className="sb-card-media">
+          {recordings.map((attachment) => (
+            <div className="sb-media" key={attachment.ref}>
+              <span className="sb-media-label">
+                {attachment.kind === "voice" ? <IconMic width={12} height={12} /> : <IconMonitor width={12} height={12} />}
+                {attachment.kind === "voice" ? "Voice note" : "Screen recording"}
+                {attachment.durationMs ? ` · ${formatSeconds(attachment.durationMs / 1000)}` : ""}
+              </span>
+              {attachment.kind === "voice" ? (
+                <audio controls preload="metadata" src={adapter.attachmentUrl(attachment.ref)} />
+              ) : (
+                <video controls preload="metadata" src={adapter.attachmentUrl(attachment.ref)} />
+              )}
+            </div>
           ))}
         </div>
       )}
