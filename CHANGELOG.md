@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-08-09: 0.4.1, the skill stops being a package directory
+
+`skills/` no longer ships as a top-level directory in the npm package. Nobody
+installing from npm has a reason to browse it as a package file.
+
+It is still installed into host projects, because that is the part that matters:
+the build copies the one authored copy (`skills/snagboard/SKILL.md`, which is
+also what people read on GitHub) to `dist/cli/skill.md`, and `snag init` writes
+it out from there. One source of truth, no second copy to drift, and the file
+travels inside `dist` rather than as its own entry in `files`.
+
+Verified by packing a real tarball, installing it into a clean project, and
+confirming `skills/` is absent from `node_modules/snagboard/` while
+`.claude/skills/snagboard/SKILL.md` still lands in the project. Two tests guard
+it: one asserts `files` excludes `skills`, the other asserts the built copy is
+byte-identical to the authored one.
+
 ## 2026-08-09: 0.4.0, the install survives the session that did it
 
 The docs told an agent how to install snagboard well. Nothing told the NEXT

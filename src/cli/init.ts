@@ -173,11 +173,16 @@ export async function runInit(options: InitOptions): Promise<void> {
   // The skill is the difference between an agent that can be told how to work
   // the board and one that already knows. Copying it in costs nothing and is
   // the step people would otherwise never discover.
-  try {
-    const source = new URL("../../skills/snagboard/SKILL.md", import.meta.url);
-    await write(".claude/skills/snagboard/SKILL.md", await readFile(source, "utf8"));
-  } catch {
-    // Running from source, or a package layout without the skill. Not fatal.
+  // Published: `dist/cli/skill.md`, put there by scripts/copy-assets.mjs.
+  // Running from source: the authored copy. One file, two paths, no drift.
+  for (const candidate of ["./skill.md", "../../skills/snagboard/SKILL.md"]) {
+    try {
+      const source = new URL(candidate, import.meta.url);
+      await write(".claude/skills/snagboard/SKILL.md", await readFile(source, "utf8"));
+      break;
+    } catch {
+      // Try the next location; a missing skill is not worth failing the install.
+    }
   }
 
   // Point the project's OWN agent docs at the board, so the next session knows

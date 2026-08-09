@@ -118,3 +118,25 @@ describe("snag init", () => {
     expect(has(".claude/skills/snagboard/SKILL.md")).toBe(true);
   });
 });
+
+describe("the skill ships inside dist, not as a package directory", () => {
+  it("is not a top-level package file", async () => {
+    // Consumers installing from npm have no reason to see the skill as a
+    // package file; `snag init` writes it into their project instead.
+    const pkg = JSON.parse(await readFile(path.join(process.cwd(), "package.json"), "utf8"));
+    expect(pkg.files).not.toContain("skills");
+  });
+
+  it("is copied into dist by the build, from the one authored copy", async () => {
+    // Two copies of this file would drift, and the drift would be invisible:
+    // the repo would look right and installs would ship something else.
+    const build = await readFile(path.join(process.cwd(), "scripts/copy-assets.mjs"), "utf8");
+    expect(build).toContain("skills/snagboard/SKILL.md");
+    expect(build).toContain("dist/cli/skill.md");
+
+    const built = path.join(process.cwd(), "dist/cli/skill.md");
+    if (!existsSync(built)) return; // fresh checkout, nothing built yet
+    const authored = await readFile(path.join(process.cwd(), "skills/snagboard/SKILL.md"), "utf8");
+    expect(await readFile(built, "utf8")).toBe(authored);
+  });
+});

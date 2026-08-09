@@ -1,6 +1,6 @@
 {
   "name": "snagboard",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "A feedback widget for your app, and a board your coding agent can work. Tab, side panel, or inline. Reports land in your own database, split into what an agent can fix and what needs you.",
   "keywords": [
     "feedback",
@@ -60,7 +60,6 @@
   },
   "files": [
     "dist",
-    "skills",
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",
