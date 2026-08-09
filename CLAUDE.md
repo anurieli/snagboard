@@ -15,10 +15,11 @@ There is no hosted service, no account, and no telemetry.
 
 Paste this at your agent. It is the whole job.
 
-> Install snagboard in this project. Run `npx snag init`, wire `resolveViewer`
-> to our real session lookup, mount `<SnagWidget>` inside the signed-in tree and
-> `<SnagBoard>` on an admin route, then run `npx snag doctor` and show me the
-> output. Read node_modules/snagboard/AGENTS.md first.
+> Install snagboard in this project. Read node_modules/snagboard/AGENTS.md
+> first. Run `npx snag init --wire-agents`, replace the `resolveViewer` TODO
+> with our real session lookup, mount `<SnagWidget>` inside the signed-in tree
+> and `<SnagBoard>` on an admin route, then run `npx snag doctor` and show me
+> the output.
 
 Doing it by hand is four steps.
 
@@ -106,9 +107,16 @@ deploy. Use `sqlStore` in production.
 
 The point of the whole thing. Two ways in.
 
-**The skill.** Copy [`skills/snagboard/SKILL.md`](skills/snagboard/SKILL.md)
-into `.claude/skills/snagboard/`. Your agent then knows the loop and the rules
+**The skill.** `snag init` already copied it to
+`.claude/skills/snagboard/SKILL.md`. Your agent now knows the loop and the rules
 that keep it safe.
+
+**Your own agent docs.** `snag init --wire-agents` appends a short block to your
+`AGENTS.md` or `CLAUDE.md` telling every future session that the board exists
+and that working it is part of the job. Without this, the session that installs
+snagboard is the only one that knows about it, because agents read *your* docs,
+never `node_modules/snagboard/AGENTS.md`. It is fenced with
+`<!-- snagboard:start -->` markers and never duplicates on re-run.
 
 **The commands.** Locally there is nothing to configure: the CLI reads `.snag/`
 directly. Against a deployed app:

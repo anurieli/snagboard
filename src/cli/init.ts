@@ -18,7 +18,42 @@ import path from "node:path";
 export interface InitOptions {
   cwd: string;
   json: boolean;
+  /** Append the pointer block to the project's AGENTS.md / CLAUDE.md. */
+  wireAgents?: boolean;
 }
+
+/**
+ * What gets appended to the host project's own agent docs. This is the piece
+ * that makes snagboard stick: without it, the session that installs snagboard
+ * knows about the board and every session after it does not, because an agent
+ * reads the HOST's CLAUDE.md, never `node_modules/snagboard/AGENTS.md`.
+ *
+ * Fenced with markers so it can be found and replaced rather than duplicated.
+ */
+const POINTER_START = "<!-- snagboard:start -->";
+const POINTER_END = "<!-- snagboard:end -->";
+
+const POINTER_BLOCK = `${POINTER_START}
+## Feedback board (snagboard)
+
+This project collects user feedback with [snagboard](https://github.com/anurieli/snagboard).
+Reports are split into two lanes: **agent** (concrete, already broken, safe to
+fix without asking anyone) and **human** (implies a product decision).
+
+**Working the queue is part of your job here.** When you have capacity, or when
+asked what needs doing:
+
+\`\`\`bash
+npx snag next --json     # one report, already filtered to safe work
+# ... fix it ...
+npx snag done <id> -m "fixed in <sha>: what was actually wrong"
+\`\`\`
+
+Rules: never touch the \`human\` lane, never work a snag with \`duplicateOf\` set,
+and \`done\` means fixed (if you found nothing, comment and leave it open).
+
+Full guide: \`.claude/skills/snagboard/SKILL.md\`, or \`node_modules/snagboard/AGENTS.md\`.
+${POINTER_END}`;
 
 type Framework = "next-app" | "unknown";
 
@@ -135,6 +170,40 @@ export async function runInit(options: InitOptions): Promise<void> {
     await write(path.join(base, "app/feedback/page.tsx"), BOARD_PAGE);
   }
 
+  // The skill is the difference between an agent that can be told how to work
+  // the board and one that already knows. Copying it in costs nothing and is
+  // the step people would otherwise never discover.
+  try {
+    const source = new URL("../../skills/snagboard/SKILL.md", import.meta.url);
+    await write(".claude/skills/snagboard/SKILL.md", await readFile(source, "utf8"));
+  } catch {
+    // Running from source, or a package layout without the skill. Not fatal.
+  }
+
+  // Point the project's OWN agent docs at the board, so the next session knows
+  // it exists. Opt-in, because appending to a file we did not write is exactly
+  // the kind of thing a tool should ask about rather than assume.
+  const agentDocs: string[] = [];
+  const alreadyWired: string[] = [];
+  for (const candidate of ["AGENTS.md", "CLAUDE.md"]) {
+    const target = path.join(cwd, candidate);
+    if (!existsSync(target)) continue;
+    const current = await readFile(target, "utf8");
+    if (current.includes(POINTER_START)) {
+      alreadyWired.push(candidate);
+      continue;
+    }
+    if (options.wireAgents) {
+      await writeFile(target, `${current.trimEnd()}\n\n${POINTER_BLOCK}\n`, "utf8");
+      agentDocs.push(candidate);
+    } else {
+      alreadyWired.length; // no-op, keeps the branch explicit
+    }
+  }
+  const wirable = ["AGENTS.md", "CLAUDE.md"].filter(
+    (f) => existsSync(path.join(cwd, f)) && !alreadyWired.includes(f) && !agentDocs.includes(f),
+  );
+
   const mountSnippet = `import { SnagWidget, installErrorBuffer } from "snagboard/react";
 import { snag } from "@/lib/snag";
 import "snagboard/styles.css";
@@ -152,15 +221,21 @@ installErrorBuffer();
     framework,
     written,
     skipped,
+    agentDocsWired: agentDocs,
+    agentDocsAvailable: wirable,
     next: [
-      "npm i snagboard (and optionally modern-screenshot for page screenshots)",
       framework === "next-app"
-        ? "edit the resolveViewer TODO in app/api/snag/[...route]/route.ts"
-        : "mount createSnagHandler from snagboard/server on a catch-all route",
-      "paste the mount snippet into your root layout",
+        ? "replace the resolveViewer TODO in app/api/snag/[...route]/route.ts with the real session lookup"
+        : "mount createSnagHandler from snagboard/server on a catch-all route that hands it a Web Request",
+      "paste mountSnippet into the root layout, inside whatever means 'signed in'",
+      "swap fileStore for sqlStore before deploying to serverless",
+      ...(wirable.length > 0
+        ? [`run \`npx snag init --wire-agents\` to point ${wirable.join(" and ")} at the board`]
+        : []),
       "npx snag doctor",
     ],
     mountSnippet,
+    agentPointer: POINTER_BLOCK,
   };
 
   if (options.json) {
@@ -183,11 +258,24 @@ installErrorBuffer();
 
   console.log("Then, in your root layout:\n");
   console.log(mountSnippet.replace(/^/gm, "  "));
+
   console.log(`
 Next:
-  1. npm i snagboard          ${framework === "next-app" ? "(and modern-screenshot if you want page screenshots)" : ""}
-  2. replace the resolveViewer TODO with your real auth
-  3. npx snag doctor
-  4. npx snag next --json     ← what your agent runs
+  1. replace the resolveViewer TODO with your real auth
+  2. paste the snippet above into your root layout
+  3. npx snag doctor          ${framework === "next-app" ? "(catches fileStore on serverless)" : ""}
+  4. npx snag next --json     <- what your agent runs
 `);
+
+  if (agentDocs.length > 0) {
+    console.log(`Pointed ${agentDocs.join(" and ")} at the board.\n`);
+  } else if (wirable.length > 0) {
+    console.log(
+      `Found ${wirable.join(" and ")}. Your agents read those, not snagboard's docs,\n` +
+        `so nothing will tell the next session this board exists. To fix that:\n\n` +
+        `  npx snag init --wire-agents\n\n` +
+        `It appends a short block between <!-- snagboard:start --> markers, and\n` +
+        `re-running never duplicates it.\n`,
+    );
+  }
 }

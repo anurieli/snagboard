@@ -291,7 +291,9 @@ const HELP = `snagboard: a feedback board your agent can work
   snag comment <id> "text"              leave a note without changing status
   snag lane <id> agent|human            move it between lanes and pin it
   snag doctor                           check the setup and say what is wrong
-  snag init                             scaffold the route + adapter into this app
+  snag init [--wire-agents]             scaffold the route + adapter into this app,
+                                        install the agent skill, and optionally
+                                        point AGENTS.md/CLAUDE.md at the board
 
 The loop an agent should run:
   snag next --json        →  fix it  →  snag done <id> -m "what you changed"
@@ -315,7 +317,11 @@ async function main() {
   }
 
   if (args.command === "init") {
-    await runInit({ cwd: process.cwd(), json: wantsJson });
+    await runInit({
+      cwd: process.cwd(),
+      json: wantsJson,
+      wireAgents: Boolean(args.flags["wire-agents"]),
+    });
     return;
   }
 

@@ -1,5 +1,40 @@
 # Changelog
 
+## 2026-08-09: 0.4.0, the install survives the session that did it
+
+The docs told an agent how to install snagboard well. Nothing told the NEXT
+agent that a board existed. An agent in a host project reads that project's
+`CLAUDE.md`, never `node_modules/snagboard/AGENTS.md`, so the queue would fill
+up and no one would run `snag next` again. Three fixes, all in `snag init`.
+
+- **The agent skill installs itself.** `snag init` now copies
+  `skills/snagboard/SKILL.md` into `.claude/skills/snagboard/SKILL.md`, whether
+  or not it could scaffold anything else. It was shipping in the package and
+  nobody would ever have found it.
+- **`snag init --wire-agents`** appends a short block to the project's own
+  `AGENTS.md` / `CLAUDE.md`: what the two lanes are, the three commands, and the
+  rules that keep an agent out of trouble. Fenced with
+  `<!-- snagboard:start -->` markers, keeps existing content, never duplicates
+  on re-run. Opt-in, because appending to a file snagboard did not write should
+  be a decision rather than a surprise, and `init` now says so out loud when it
+  finds an unwired `CLAUDE.md` instead of leaving the gap silent.
+- **`snag init --json` is actionable.** It reports `agentDocsWired`,
+  `agentDocsAvailable`, and `agentPointer`, and the `next` array now names the
+  real next steps (`resolveViewer`, swapping `fileStore` for `sqlStore`) rather
+  than telling you to install the package you just ran.
+
+Also fixed: the printed "Next" list started with `npm i snagboard`, which you
+had necessarily already done to run `snag init` at all.
+
+`AGENTS.md` was stale: it documented `mode` but not `types` or `meta`, and said
+nothing about the skill. It now covers both, and tells an agent that a request
+for a fifth report type means `meta`, not a patch to `SnagType`.
+
+150 tests, including eight driving `runInit` against real temp directories:
+scaffolding, refusing to overwrite, skill installation, leaving agent docs alone
+by default, wiring them when asked while keeping their content, idempotency on
+re-run, and the JSON shape.
+
 ## 2026-08-07: 0.3.0, the composer is configurable
 
 The four tabs were hardcoded and there was no way to attach anything your app

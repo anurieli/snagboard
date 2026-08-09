@@ -36,10 +36,22 @@ nothing installed: they use the browser's own `MediaRecorder`.
 ### Step 2. Scaffold
 
 ```bash
-npx snag init
+npx snag init            # add --json if you want to parse the result
 ```
 
 For a Next.js App Router project this writes `app/api/snag/[...route]/route.ts`, `lib/snag.ts`, and `app/feedback/page.tsx`. It never overwrites an existing file. For anything else it writes nothing and prints what to do, so follow Step 3 by hand.
+
+It always installs the Claude Code skill to `.claude/skills/snagboard/SKILL.md`, whether or not it could scaffold anything.
+
+**Then wire the host's own agent docs**, which is the step that decides whether snagboard survives this session:
+
+```bash
+npx snag init --wire-agents
+```
+
+You are reading snagboard's AGENTS.md right now because someone pointed you at it. The *next* agent in this project will not be. It will read the project's own `CLAUDE.md` or `AGENTS.md`, which say nothing about a feedback board, so the queue will quietly fill up and nobody will ever run `snag next`. `--wire-agents` appends a short block between `<!-- snagboard:start -->` markers to whichever of those files exists, keeping their content and never duplicating on re-run.
+
+It is opt-in because appending to a file snagboard did not write should be a decision, not a surprise. Ask the human once, then do it.
 
 ### Step 3. Wire the handler
 
@@ -114,6 +126,25 @@ All three render the same composer and produce identical reports. Passing `open`
 removes the built-in tab, so the host's own button is the only way in. Do not
 build a second composer, and do not fork the component to change the container:
 if a presentation is missing, that is a change to `SnagWidget`, not a copy of it.
+
+**Fit it to the host's product.** Two props worth setting on the way in:
+
+```tsx
+<SnagWidget
+  adapter={snag}
+  types={["bug", { key: "feature", label: "I wish it could…" }]}
+  meta={{ plan: user.plan, build: process.env.BUILD_SHA }}
+/>
+```
+
+`types` picks which tabs appear and what they are called. `meta` attaches
+anything the host app already knows (plan, tenant, build sha, feature flags) so
+the reporter never has to type it; it shows on the board and in `snag show`.
+
+If the host asks for a report type that is not `bug`, `tweak`, `feature`, or
+`note`, **do not try to add one**. The set is closed because triage, the hold,
+and deduplication all route on it. What they want is `meta`. Say so rather than
+patching `SnagType`.
 
 ### Step 5. Mount the board
 
