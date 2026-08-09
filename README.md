@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://snagboard.dev">Try it live</a></strong> ·
+  <strong><a href="https://anurieli.github.io/snagboard/">Try it live</a></strong> ·
   <a href="#install">Install</a> ·
   <a href="#the-agent-loop">The agent loop</a> ·
   <a href="#how-you-actually-interact-with-it">How you interact with it</a> ·

@@ -1,8 +1,14 @@
 # The landing page
 
-Lives at [snagboard.dev](https://snagboard.dev). Deployed by
-[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) on every push to
-`main`, behind the test suite and the e2e run.
+Live at [anurieli.github.io/snagboard](https://anurieli.github.io/snagboard/).
+Deployed by [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) on
+every push to `main`, behind the test suite and the e2e run.
+
+**Moving it to a custom domain** takes three steps in this order, and skipping
+the last one leaves every asset 404ing: point the domain's DNS at GitHub Pages,
+set the custom domain in the repo's Pages settings, then delete the `SITE_BASE`
+repository variable. `SITE_BASE` is `/snagboard/` only because the site is
+currently served from a project path rather than a domain root.
 
 ```bash
 npm ci --prefix site
