@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["vite/client"],
+    // Mirrors the Vite aliases. The demo imports the library by its published
+    // names so every snippet on the page is code a visitor could copy.
+    "baseUrl": ".",
+    "paths": {
+      "snagboard": ["../src/index.ts"],
+      "snagboard/react": ["../src/react/index.ts"],
+      "snagboard/server": ["../src/server/index.ts"],
+      "snagboard/stores/memory": ["../src/stores/memory.ts"]
+    }
+  },
+  "include": ["src", "vite.config.ts"]
+}

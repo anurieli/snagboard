@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Needed by the deploy job below. Read-only everywhere else.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      # Drives the real built CLI against a real store, which is the only place
+      # the store contracts and the CLI wiring meet.
+      - run: node scripts/e2e.mjs
+      # The landing page compiles the library's own source, so a type error the
+      # package build tolerates still has to fail here.
+      - name: Build the site
+        run: |
+          npm ci --prefix site
+          npm run build --prefix site
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: site/dist
+          retention-days: 1

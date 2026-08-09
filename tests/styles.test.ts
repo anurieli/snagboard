@@ -62,3 +62,31 @@ describe("the open state wins the cascade", () => {
     });
   }
 });
+
+// ============================================================================
+// Theming. The docs used to say "set the variables on :root or any ancestor",
+// which is false, and it was false in a way nobody would debug quickly: the
+// override is inherited, the default is declared on the element, and a
+// declaration on the element always wins. Found by theming the landing page.
+// ============================================================================
+describe("the documented theming override actually overrides", () => {
+  /** Read a custom property off `.sb` with the host's stylesheet layered on. */
+  function themed(hostCss: string): string {
+    document.head.innerHTML = `<style>${css}</style><style>${hostCss}</style>`;
+    document.body.innerHTML = `<div class="sb sb-root" id="target"></div>`;
+    return window.getComputedStyle(document.querySelector("#target")!).getPropertyValue("--sb-bg");
+  }
+
+  it("takes the value when set on .sb, which is what the docs now say", () => {
+    expect(themed(":root .sb { --sb-bg: #123456; }").trim()).toBe("#123456");
+  });
+
+  it("outranks the defaults whichever stylesheet the bundler emits first", () => {
+    document.head.innerHTML = `<style>:root .sb { --sb-bg: #123456; }</style><style>${css}</style>`;
+    document.body.innerHTML = `<div class="sb sb-root" id="target"></div>`;
+    const value = window
+      .getComputedStyle(document.querySelector("#target")!)
+      .getPropertyValue("--sb-bg");
+    expect(value.trim()).toBe("#123456");
+  });
+});

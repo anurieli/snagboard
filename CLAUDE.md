@@ -145,6 +145,10 @@ paraphrase instead of the person's words and none of the page context.
 - **Every default and every deliberate non-option:** [`docs/configuration.md`](docs/configuration.md).
 - **Before changing anything:** `npm test` (unit), `npm run test:e2e` (drives the
   real built CLI against a real store).
+- **The landing page** ([`site/`](site/README.md)) compiles `src/` and runs the
+  real handler in the browser, so a library change can break it. Its copy makes
+  claims about the dedupe and changelog thresholds, and `tests/site.test.ts`
+  fails when a change makes the demo lie.
 
 Four rules that are load-bearing, spelled out in AGENTS.md Part 3:
 

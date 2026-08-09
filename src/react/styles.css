@@ -5,14 +5,22 @@
    property. There is no Tailwind requirement and no hardcoded palette, so this
    drops into someone else's app without a fight.
 
-   To restyle the whole thing, set these six on :root (or on any ancestor):
+   To restyle the whole thing, set these six on `.sb` in your own stylesheet:
 
-     --sb-bg          panel and card background
-     --sb-fg          text
-     --sb-muted       secondary text and borders' text
-     --sb-line        borders
-     --sb-accent      the tab, primary buttons, selected states
-     --sb-accent-fg   text on the accent
+     :root .sb {
+       --sb-bg: ...        panel and card background
+       --sb-fg: ...        text
+       --sb-muted: ...     secondary text and borders' text
+       --sb-line: ...      borders
+       --sb-accent: ...    the tab, primary buttons, selected states
+       --sb-accent-fg: ... text on the accent
+     }
+
+   It has to be `.sb` itself, not :root and not a wrapper. The defaults below
+   are declared on `.sb`, and a custom property set on an element always beats
+   one inherited from an ancestor no matter how specific the ancestor's
+   selector is. The redundant-looking `:root` prefix is there to outrank these
+   defaults whichever order the two stylesheets end up in.
 
    Dark mode follows the OS by default. If your app has its own theme toggle,
    set the variables yourself and the media query stops mattering.

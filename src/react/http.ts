@@ -20,15 +20,23 @@ export interface HttpAdapterOptions {
   headers?: Record<string, string> | (() => Record<string, string>);
   /** Passed to every fetch. Default `{ credentials: "same-origin" }`. */
   fetchOptions?: RequestInit;
+  /**
+   * The transport. Defaults to the global `fetch`, which is what you want in an
+   * app. Supply your own to put the handler somewhere other than the network:
+   * a test that calls `createSnagHandler` directly, a demo running entirely in
+   * the browser tab, or an app that proxies through its own client.
+   */
+  fetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
 
 export function createHttpAdapter(options: HttpAdapterOptions = {}): SnagAdapter {
   const base = (options.basePath ?? "/api/snag").replace(/\/$/, "");
+  const send = options.fetch ?? ((url, init) => fetch(url, init));
   const extraHeaders = () =>
     typeof options.headers === "function" ? options.headers() : (options.headers ?? {});
 
   async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const response = await fetch(`${base}${path}`, {
+    const response = await send(`${base}${path}`, {
       credentials: "same-origin",
       ...options.fetchOptions,
       ...init,

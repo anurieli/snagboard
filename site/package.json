@@ -1,0 +1,20 @@
+{
+  "name": "snagboard-site",
+  "private": true,
+  "type": "module",
+  "description": "The landing page. Not part of the published package; see vite.config.ts for why it compiles ../src rather than the npm build.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "//": "React is deliberately absent. This app compiles the library's own source, so it must use the SAME React instance and the SAME @types/react as ../. A second copy here means two Reacts at runtime (hook errors) and two incompatible JSX type declarations at build time. Both are resolved from the repo root.",
+  "dependencies": {
+    "modern-screenshot": "^4.4.39"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

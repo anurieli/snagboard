@@ -1,0 +1,60 @@
+name: Deploy the site
+
+# The landing page runs the library in the visitor's tab, so a broken library
+# is a broken page. Tests and the e2e run gate the deploy rather than sitting
+# beside it.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deploy at a time, and never cancel one halfway: a cancelled Pages deploy
+# can leave the site on the previous commit with no indication of why.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: node scripts/e2e.mjs
+
+      - name: Build the site
+        run: |
+          npm ci --prefix site
+          npm run build --prefix site
+        env:
+          # Empty means "serve from the domain root", which is right for a
+          # custom domain. Set the repository variable SITE_BASE to
+          # "/snagboard/" if this ever serves from the github.io project path
+          # instead, or every asset 404s.
+          SITE_BASE: ${{ vars.SITE_BASE || '/' }}
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

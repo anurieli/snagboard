@@ -1,5 +1,48 @@
 # Changelog
 
+## 2026-08-09: a landing page that runs the product instead of describing it
+
+`site/` is a Vite build deployed to GitHub Pages, and the demo on it is not a
+mock. snagboard's server has no Node dependencies, so `createSnagHandler` and
+`memoryStore` run in the visitor's tab and the adapter reaches them through an
+injected transport. A report filed on the page goes through the real triage, the
+real hold, and the real duplicate matching. Nothing is uploaded and nothing
+persists.
+
+Three things fell out of actually using the library this way, and all three were
+real defects rather than site problems.
+
+- **`createHttpAdapter` now takes a `fetch`.** It called the global directly,
+  which made the handler unreachable without a network. Useful well beyond the
+  demo: tests can drive the client and the server against each other, and
+  `tests/adapter.test.ts` now does exactly that, with the global `fetch`
+  replaced by a throw to prove nothing dials out. That test is the first one
+  covering the two halves agreeing on the wire format.
+
+- **The theming instructions were false.** Both the stylesheet header and
+  `docs/configuration.md` said to set the custom properties on `:root` or any
+  ancestor. That cannot work: `.sb` declares the defaults on itself, and a
+  property declared on an element always beats one inherited from an ancestor,
+  whatever the ancestor's specificity. Anyone who followed the docs got silence.
+  Corrected to `:root .sb`, with two cascade tests, one of which was checked
+  against the old advice first to confirm it fails there.
+
+- **The demo's copy is now data, and it is tested.** The page tells visitors to
+  type a sentence and watch it get linked to an earlier report. The first draft
+  promised something that did not happen: the seeded report was long enough to
+  dilute the score to 0.443 against a 0.62 threshold, so the "duplicate" filed
+  as a fresh bug in front of the reader. The sentences and the seed data now
+  live in `site/src/promises.ts`, and `tests/site.test.ts` asserts the dedupe
+  and changelog claims still hold, with headroom for paraphrases.
+
+Also: CI exists now (`.github/workflows/ci.yml`), the Pages deploy is gated on
+the test suite and the e2e run rather than sitting beside them, and
+`package.json` gained `repository` and `bugs`. 161 tests.
+
+**Docs touched:** `README.md` (live demo link), `CLAUDE.md` (the site as a thing
+library changes can break), `docs/configuration.md` (Styling), `site/README.md`
+(new), `src/react/styles.css` (header).
+
 ## 2026-08-09: 0.4.1, the skill stops being a package directory
 
 `skills/` no longer ships as a top-level directory in the npm package. Nobody

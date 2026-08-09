@@ -6,10 +6,16 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://snagboard.dev">Try it live</a></strong> ·
   <a href="#install">Install</a> ·
   <a href="#the-agent-loop">The agent loop</a> ·
   <a href="#how-you-actually-interact-with-it">How you interact with it</a> ·
   <a href="docs/configuration.md">Configuration</a>
+</p>
+
+<p align="center">
+  <em>The site runs the real thing in your browser tab. File a report on it and watch
+  triage, the hold, and duplicate matching happen for real.</em>
 </p>
 
 <p align="center">

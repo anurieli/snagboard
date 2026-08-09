@@ -15,6 +15,11 @@
   ],
   "license": "MIT",
   "author": "Ariel Nurieli",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/anurieli/snagboard.git"
+  },
+  "bugs": "https://github.com/anurieli/snagboard/issues",
   "type": "module",
   "sideEffects": [
     "**/*.css"

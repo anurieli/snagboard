@@ -282,10 +282,10 @@ megabyte of keys.
 
 ### Styling
 
-Six CSS custom properties restyle everything. Set them on `:root` or any ancestor:
+Six CSS custom properties restyle everything. Set them on `.sb`:
 
 ```css
-:root {
+:root .sb {
   --sb-bg: #fff;
   --sb-fg: #1a1a19;
   --sb-muted: #6f6f6b;
@@ -294,6 +294,13 @@ Six CSS custom properties restyle everything. Set them on `:root` or any ancesto
   --sb-accent-fg: #fff;
 }
 ```
+
+**It has to be `.sb` itself.** Setting these on `:root`, on `body`, or on a
+wrapper around the widget does nothing: `styles.css` declares the defaults on
+`.sb`, and a custom property declared on an element always beats one inherited
+from an ancestor, however specific the ancestor's selector is. The `:root`
+prefix in the snippet looks redundant and is not; it outranks snagboard's own
+`.sb` rules whichever order the two stylesheets load in.
 
 Also available: `--sb-bg-2`, `--sb-agent`, `--sb-human`, `--sb-danger`, `--sb-radius`, `--sb-font`. Dark mode follows the OS unless you set the variables yourself. Every class is prefixed `sb-`. There is no Tailwind requirement and no hardcoded palette.
 
