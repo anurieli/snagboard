@@ -160,6 +160,27 @@ createSnagHandler({
 `snag linear:ids` prints the team, label, and workflow-state ids, which is the
 annoying part of setting this up.
 
+Two optional fields matter once a real workspace is on the other end:
+
+- **`projectId`** files the issue into a project rather than at team level. A
+  workspace that uses projects will otherwise not show these issues on any
+  board, which reads as "forwarding is broken" long before anyone thinks to
+  look at the team backlog.
+- **`bodyPrefix`** goes at the top of the description, ahead of the reporter's
+  words. Take a string, or a function of the snag. It exists for downstream
+  agents that route on a line in the body: a coding agent picking issues out of
+  Linear generally needs to be told which repo to work in, and the issue body
+  is the only channel it has.
+
+```ts
+linearForwarder({
+  apiKey: process.env.LINEAR_API_KEY!,
+  teamId: process.env.LINEAR_TEAM_ID!,
+  projectId: process.env.LINEAR_PROJECT_ID,
+  bodyPrefix: "Repo: my-app",
+});
+```
+
 Three properties worth being explicit about, because they are the reason this
 split is right rather than merely conventional:
 

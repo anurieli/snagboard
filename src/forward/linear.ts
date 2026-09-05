@@ -18,6 +18,18 @@ export interface LinearForwarderOptions {
   apiKey: string;
   /** UUID of the team the issue belongs to. `snag linear:ids` prints it. */
   teamId: string;
+  /**
+   * UUID of the project the issue belongs to. Optional: without it the issue
+   * lands at team level, which is fine for a workspace that does not use
+   * projects and wrong for one that does. `snag linear:ids` prints it.
+   */
+  projectId?: string;
+  /**
+   * Prepended to the issue body, ahead of the reporter's words, separated by a
+   * blank line. For downstream agents that route on a line in the description,
+   * e.g. a coding agent that resolves which repo to work from `Repo: my-app`.
+   */
+  bodyPrefix?: string | ((snag: Snag) => string);
   /** Label ids to attach, per lane. Optional. */
   labelIds?: { agent?: string[]; human?: string[]; all?: string[] };
   /** Workflow state ids, per lane. Optional; Linear picks the default otherwise. */
@@ -51,6 +63,11 @@ export function linearForwarder(options: LinearForwarderOptions): Forwarder {
     ];
     const stateId = snag.lane === "agent" ? options.stateIds?.agent : options.stateIds?.human;
 
+    const prefix =
+      typeof options.bodyPrefix === "function" ? options.bodyPrefix(snag) : options.bodyPrefix;
+    const body = snagBody(snag, { publicBase: options.publicBase });
+    const description = prefix ? `${prefix}\n\n${body}` : body;
+
     const response = await fetch(ENDPOINT, {
       method: "POST",
       headers: { authorization: options.apiKey, "content-type": "application/json" },
@@ -59,8 +76,9 @@ export function linearForwarder(options: LinearForwarderOptions): Forwarder {
         variables: {
           input: {
             teamId: options.teamId,
+            ...(options.projectId ? { projectId: options.projectId } : {}),
             title: snagTitle(snag),
-            description: snagBody(snag, { publicBase: options.publicBase }),
+            description,
             ...(labelIds.length > 0 ? { labelIds } : {}),
             ...(stateId ? { stateId } : {}),
           },

@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-09-05: the Linear forwarder can file into a project, and prefix the body
+
+Two fields, both of which only show up once a real workspace is on the other
+end of the forwarder.
+
+- **`projectId`.** Without it every issue lands at team level. In a workspace
+  that uses projects that means the issues exist but appear on no board, which
+  looks exactly like forwarding being broken.
+
+- **`bodyPrefix`.** A string or a function of the snag, placed above the
+  reporter's words. This is for the case the README's agent lane is actually
+  for: an agent reading issues out of a tracker usually has to be told which
+  repo to work in, and the issue body is the only channel it has. Hardcoding a
+  convention would have been the wrong call, so the host supplies the line.
+
+Neither changes existing behaviour. Omit both and the issue is byte-identical
+to what 0.4.1 produced.
+
 ## 2026-08-09: a landing page that runs the product instead of describing it
 
 `site/` is a Vite build deployed to GitHub Pages, and the demo on it is not a
