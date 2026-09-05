@@ -54,7 +54,7 @@ const TYPE_LABEL: Record<SnagType, string> = {
 export interface SnagBoardProps {
   adapter: SnagAdapter;
   /** Re-fetch every N ms. 0 turns polling off. Default 15000. */
-  pollMs: number | undefined;
+  pollMs?: number;
   /** Start on this lane. Default "agent". */
   initialLane?: SnagLane | "all";
 }
