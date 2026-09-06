@@ -110,11 +110,29 @@ export interface SnagComposerProps {
   /** Renders a close button when given. */
   onClose?: () => void;
   /**
-   * Renders a minimise button when given, and is called automatically the
-   * moment a screen recording starts. Without it, a screen recording is taken
-   * with the composer still on screen.
+   * Renders a minimise button when given. Putting the composer away is not
+   * the same as discarding it: this component keeps its own state, so as long
+   * as the host leaves it mounted the draft is still here when it comes back.
    */
   onMinimise?: () => void;
+  /**
+   * Called automatically the moment a screen recording starts, so the composer
+   * is not in the picture being recorded. Renders no control of its own.
+   * Without it, a screen recording is taken with the composer still on screen.
+   */
+  onHide?: () => void;
+  /**
+   * Told whether there is anything in the draft worth coming back for, so the
+   * host can show that on whatever it puts the composer away behind.
+   */
+  onDraftChange?: (hasDraft: boolean) => void;
+  /**
+   * Make the heading a drag handle. The composer does not decide where it
+   * sits, so it only forwards the gesture; the host does the moving.
+   */
+  onHeaderPointerDown?: (event: React.PointerEvent) => void;
+  onHeaderPointerMove?: (event: React.PointerEvent) => void;
+  onHeaderPointerUp?: (event: React.PointerEvent) => void;
   /** After a successful send, or after a failed one was safely queued. */
   onDone?: (outcome: ComposerOutcome, snag: Snag | null) => void;
   /** Keep the composer mounted after sending instead of reporting done. Default false. */
@@ -133,6 +151,11 @@ export function SnagComposer({
   hideHumanFlag = false,
   onClose,
   onMinimise,
+  onHide,
+  onDraftChange,
+  onHeaderPointerDown,
+  onHeaderPointerMove,
+  onHeaderPointerUp,
   onDone,
   stayOpen = false,
 }: SnagComposerProps) {
@@ -165,6 +188,18 @@ export function SnagComposer({
     return () => images.forEach((image) => URL.revokeObjectURL(image.url));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Whether there is anything here worth coming back for. The host uses it to
+  // mark whatever the composer was put away behind, so a report left half
+  // written is visible from the outside instead of quietly forgotten.
+  const hasDraft =
+    text.trim().length > 0 ||
+    images.length > 0 ||
+    media.voiceNote !== null ||
+    media.screenRecording !== null;
+  useEffect(() => {
+    onDraftChange?.(hasDraft);
+  }, [hasDraft, onDraftChange]);
 
   const pickType = (next: SnagType) => {
     setType(next);
@@ -207,6 +242,47 @@ export function SnagComposer({
     addImages(files);
   };
 
+  // ── Dropping images straight onto the composer ─────────────────────────────
+  // Reaching for a file picker to attach a screenshot that is already sitting
+  // on the desktop is the slowest way to file a report. Dragging it in is the
+  // fastest, and it is what everyone tries first.
+  //
+  // dragenter/dragleave fire for every child element the pointer crosses, so a
+  // plain boolean flickers as the cursor moves over the textarea and the
+  // buttons. Counting entries against leaves is what makes the state hold.
+  const dragDepth = useRef(0);
+  const [dropping, setDropping] = useState(false);
+
+  /** True when the drag carries files, rather than selected text or a link. */
+  const carriesFiles = (event: React.DragEvent) =>
+    Array.from(event.dataTransfer.types ?? []).includes("Files");
+
+  const onDragEnter = (event: React.DragEvent) => {
+    if (!carriesFiles(event)) return;
+    dragDepth.current += 1;
+    setDropping(true);
+  };
+  const onDragOver = (event: React.DragEvent) => {
+    if (!carriesFiles(event)) return;
+    // Without this the browser navigates away to the dropped file.
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+  const onDragLeave = (event: React.DragEvent) => {
+    if (!carriesFiles(event)) return;
+    dragDepth.current = Math.max(0, dragDepth.current - 1);
+    if (dragDepth.current === 0) setDropping(false);
+  };
+  const onDrop = (event: React.DragEvent) => {
+    if (!carriesFiles(event)) return;
+    event.preventDefault();
+    dragDepth.current = 0;
+    setDropping(false);
+    // acceptImageFiles does the filtering and the maxImages arithmetic, so a
+    // folder of mixed junk drops as just the images that fit.
+    addImages(event.dataTransfer.files);
+  };
+
   const removeImage = (index: number) => {
     setImages((previous) => {
       URL.revokeObjectURL(previous[index].url);
@@ -232,9 +308,11 @@ export function SnagComposer({
   }, [capture, capturing, images.length, maxImages]);
 
   // Recording the screen with the composer covering it is the one thing this
-  // affordance exists to prevent, so getting out of the way is automatic.
+  // affordance exists to prevent, so getting out of the way is automatic. Note
+  // onHide and not onMinimise: this is temporary and undone when the recording
+  // stops, where minimising is the reporter deciding to come back later.
   const startScreen = async () => {
-    onMinimise?.();
+    onHide?.();
     await media.startScreen();
   };
 
@@ -381,8 +459,19 @@ export function SnagComposer({
   const imagesFull = images.length >= maxImages;
 
   return (
-    <div className="sb-composer">
-      <div className="sb-panel-head">
+    <div
+      className={`sb-composer ${dropping ? "sb-dropping" : ""}`}
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
+      <div
+        className={`sb-panel-head ${onHeaderPointerDown ? "sb-head-grab" : ""}`}
+        onPointerDown={onHeaderPointerDown}
+        onPointerMove={onHeaderPointerMove}
+        onPointerUp={onHeaderPointerUp}
+      >
         <span className="sb-panel-title">{title}</span>
         <div className="sb-head-actions">
           {onMinimise && (
@@ -391,7 +480,7 @@ export function SnagComposer({
               className="sb-icon-button"
               onClick={onMinimise}
               aria-label="Minimise"
-              title="Get out of the way"
+              title="Minimise. Your draft is kept until you send it or reload."
             >
               <IconMinimise />
             </button>
@@ -403,6 +492,14 @@ export function SnagComposer({
           )}
         </div>
       </div>
+
+      {/* pointer-events stay off it so the drop lands on the composer and the
+          enter/leave counting above is not thrown off by the hint itself. */}
+      {dropping && (
+        <div className="sb-drop" aria-hidden="true">
+          <span>Drop {imagesFull ? "images (attachments are full)" : "to attach"}</span>
+        </div>
+      )}
 
       <div className="sb-panel-body">
         <div className="sb-types">

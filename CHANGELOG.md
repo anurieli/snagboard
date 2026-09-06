@@ -1,5 +1,39 @@
 # Changelog
 
+## 2026-09-06: the card goes where you put it, and keeps what you started
+
+Three changes to the chrome around the composer. The form itself is untouched,
+so a report filed today is the same object as a report filed yesterday.
+
+- **The floating card is draggable.** In `mode="tab"` the heading is a handle:
+  drag the card anywhere on screen and it stays there, across opens and across
+  reloads. The tab already moved; the card it opened did not, which meant the
+  one thing you were trying to describe was as likely as not underneath it.
+  Below 640px the card is full width by stylesheet, so a dragged position is
+  ignored rather than fought with.
+
+- **Images can be dropped on the composer.** Anywhere on it, not a strip at the
+  bottom. A screenshot sitting on the desktop is the most common attachment
+  there is, and routing it through a file picker was the slowest way to get it
+  in. Paste and the attach button are unchanged, and all three now go through
+  the same `acceptImageFiles`, so `maxImages` and the image filtering apply
+  identically. A drag carrying text or a link is left alone.
+
+- **Putting the composer away no longer looks like discarding it.** It never
+  did discard anything, because the composer stays mounted, but nothing on
+  screen said so and the button was labelled "get out of the way". Now the
+  minimise button is present in every mode, its title says the draft is kept,
+  and the tab carries a dot while there is something waiting. Only sending it
+  or reloading the page clears it.
+
+The last one splits a prop that was doing two jobs. `onMinimise` is now the
+reporter deciding to come back later, and the new `onHide` is the automatic
+get-out-of-the-picture at the start of a screen recording, which is temporary
+and undone when the recording stops. A host passing only `onMinimise` gets a
+minimise button and a screen recording with the composer still in shot, which
+is why both are wired up in `SnagWidget`. `onDraftChange` reports whether
+anything is waiting, for hosts rendering their own launcher.
+
 ## 2026-09-05: the Linear forwarder can file into a project, and prefix the body
 
 Two fields, both of which only show up once a real workspace is on the other

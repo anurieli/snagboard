@@ -246,3 +246,135 @@ describe("the composer", () => {
     await screen.findByLabelText("Screenshot this page");
   });
 });
+
+// ============================================================================
+// Putting it down and picking it back up.
+// ============================================================================
+// Between them these are the promise the chrome makes: a report you started is
+// still there when you come back to it, it goes where you put it, and getting
+// a screenshot into it is a drag rather than a trip through a file picker.
+describe("the floating card", () => {
+  async function open() {
+    const tab = await screen.findByRole("button", { name: /^Feedback/ });
+    fireEvent.pointerDown(tab, { clientY: 100 });
+    fireEvent.pointerUp(tab, { clientY: 100 });
+  }
+
+  it("moves when dragged by its heading, and remembers where it was left", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} />);
+    await open();
+
+    const head = container.querySelector(".sb-panel-head")!;
+    fireEvent.pointerDown(head, { clientX: 300, clientY: 200 });
+    fireEvent.pointerMove(head, { clientX: 420, clientY: 260 });
+    fireEvent.pointerUp(head, { clientX: 420, clientY: 260 });
+
+    const saved = window.localStorage.getItem("snagboard.card.pos");
+    expect(saved).not.toBeNull();
+    expect(JSON.parse(saved!)).toMatchObject({ left: expect.any(Number), top: expect.any(Number) });
+  });
+
+  it("does not move when the heading press was on a button in it", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} />);
+    await open();
+
+    const minimise = await screen.findByLabelText("Minimise");
+    fireEvent.pointerDown(minimise, { clientX: 300, clientY: 200 });
+    fireEvent.pointerMove(container.querySelector(".sb-panel-head")!, {
+      clientX: 420,
+      clientY: 260,
+    });
+    fireEvent.pointerUp(container.querySelector(".sb-panel-head")!, { clientX: 420, clientY: 260 });
+
+    expect(window.localStorage.getItem("snagboard.card.pos")).toBeNull();
+  });
+
+  it("a docked panel has no drag handle, because it has one correct position", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} mode="panel" />);
+    await open();
+    expect(container.querySelector(".sb-panel-head.sb-head-grab")).toBeNull();
+  });
+
+  it("keeps a half-written report when it is put away, and says so on the tab", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} />);
+    await open();
+
+    fireEvent.change(await screen.findByPlaceholderText("What happened?"), {
+      target: { value: "half a thought" },
+    });
+    fireEvent.click(await screen.findByLabelText("Minimise"));
+
+    expect(container.querySelector(".sb-panel.sb-open")).toBeNull();
+    expect(container.querySelector(".sb-tab-dot")).not.toBeNull();
+
+    await open();
+    expect(container.querySelector(".sb-panel.sb-open")).not.toBeNull();
+    expect((await screen.findByPlaceholderText("What happened?")) as HTMLTextAreaElement)
+      .toHaveProperty("value", "half a thought");
+  });
+
+  it("marks nothing on the tab when there was nothing to keep", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} />);
+    await open();
+    fireEvent.click(await screen.findByLabelText("Minimise"));
+    expect(container.querySelector(".sb-tab-dot")).toBeNull();
+  });
+});
+
+describe("dropping images on the composer", () => {
+  const drop = (el: Element, files: File[]) =>
+    fireEvent.drop(el, { dataTransfer: { types: ["Files"], files } });
+
+  it("attaches an image dropped anywhere on it", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} mode="inline" />);
+    await screen.findByPlaceholderText("What happened?");
+
+    drop(container.querySelector(".sb-composer")!, [
+      new File(["png"], "shot.png", { type: "image/png" }),
+    ]);
+
+    expect(await screen.findByAltText("attachment")).not.toBeNull();
+  });
+
+  it("ignores what is not an image, rather than attaching junk", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} mode="inline" />);
+    await screen.findByPlaceholderText("What happened?");
+
+    drop(container.querySelector(".sb-composer")!, [
+      new File(["notes"], "notes.txt", { type: "text/plain" }),
+    ]);
+
+    expect(screen.queryByAltText("attachment")).toBeNull();
+  });
+
+  it("shows where to drop, and stops showing it when the drag leaves", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} mode="inline" />);
+    await screen.findByPlaceholderText("What happened?");
+    const composer = container.querySelector(".sb-composer")!;
+
+    fireEvent.dragEnter(composer, { dataTransfer: { types: ["Files"] } });
+    expect(container.querySelector(".sb-drop")).not.toBeNull();
+
+    fireEvent.dragLeave(composer, { dataTransfer: { types: ["Files"] } });
+    expect(container.querySelector(".sb-drop")).toBeNull();
+  });
+
+  it("ignores a drag that carries text rather than files", async () => {
+    const { adapter } = makeAdapter();
+    const { container } = render(<SnagWidget adapter={adapter} mode="inline" />);
+    await screen.findByPlaceholderText("What happened?");
+
+    fireEvent.dragEnter(container.querySelector(".sb-composer")!, {
+      dataTransfer: { types: ["text/plain"] },
+    });
+    expect(container.querySelector(".sb-drop")).toBeNull();
+  });
+});

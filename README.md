@@ -172,7 +172,8 @@ the stack trace attached to it.
 | | |
 |---|---|
 | **Three presentations** | An edge tab, a docked side panel, or an inline block inside chrome you already own. One prop, same composer. |
-| **The composer** | Four types, dictation, paste or attach images, one-tap page screenshot, a voice note, and a screen recording. |
+| **The composer** | Four types, dictation, drag, paste or attach images, one-tap page screenshot, a voice note, and a screen recording. |
+| **Nothing is lost** | Put the composer away and the half-written report is still in it, with its images and its recording. The tab carries a dot to say so. |
 | **Captured for free** | URL, route, title, viewport, user agent, and the last 25 JS errors the page threw. |
 | **The outbox** | A report that fails to send is queued in IndexedDB and retried on focus and reconnect, not lost. |
 | **The board** | Two lanes, three states, filters, comment threads, and the reason each item landed where it did. |
@@ -240,7 +241,8 @@ filed one way is the same object as a report filed another.
 ```
 
 - **tab** is right when you do not want to touch your app's chrome. It floats
-  above everything and needs no space in your layout.
+  above everything, needs no space in your layout, and the card can be dragged
+  anywhere on screen by its heading. Where it is put is where it stays.
 - **panel** is right when feedback is a real destination in your app rather than
   an overlay, and when reports tend to be long. There is more room to type.
 - **inline** is right when you already have a sidebar, a drawer, or a settings
@@ -294,8 +296,20 @@ Screen recordings are capped at 30 seconds by default, which is the feature and
 not a limitation: an untrimmed four-minute clip is where a bug report goes to
 die. Change it with `screenLimitSeconds`.
 
-Starting a screen recording minimises the composer automatically, because
-otherwise the composer is in the picture. A small bar stays behind to stop it.
+Starting a screen recording hides the composer automatically, because
+otherwise the composer is in the picture. A small bar stays behind to stop it,
+and the composer comes back by itself when the recording ends.
+
+### Putting it down
+
+A report is often started, interrupted, and finished later. Minimising the
+composer never throws it away: the text, the images and any recording are all
+still there when it comes back, and the tab shows a dot while something is
+waiting. Only sending it, or reloading the page, clears it.
+
+Getting a screenshot in is a drag. Drop image files anywhere on the composer,
+paste them into the box, or use the attach button. All three take the same
+route, so `maxImages` and the image filtering apply to every one of them.
 
 ## The agent loop
 

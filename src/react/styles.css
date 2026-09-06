@@ -119,6 +119,23 @@
   pointer-events: none;
   transform: translateX(8px);
 }
+/* An unsent draft is still sitting in the composer behind the tab. Without
+   this there is no way to tell from the outside that putting it away kept it. */
+.sb-tab-dot {
+  position: absolute;
+  top: 6px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--sb-accent-fg);
+  box-shadow: 0 0 0 2px var(--sb-accent);
+}
+.sb-right .sb-tab-dot {
+  left: 5px;
+}
+.sb-left .sb-tab-dot {
+  right: 5px;
+}
 
 /* ── mode="tab": a floating card near the tab ────────────────────────────── */
 .sb-panel {
@@ -221,6 +238,8 @@
 
 /* ── The composer ────────────────────────────────────────────────────────── */
 .sb-composer {
+  /* The containing block for the drop hint. */
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -236,6 +255,40 @@
   justify-content: space-between;
   padding: 14px 16px 11px;
   border-bottom: 1px solid var(--sb-line);
+}
+/* The heading doubles as the card's drag handle in mode="tab". touch-action
+   keeps a touch drag from scrolling the page underneath instead. */
+.sb-head-grab {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.sb-head-grab:active {
+  cursor: grabbing;
+}
+.sb-head-grab .sb-icon-button {
+  cursor: pointer;
+}
+
+/* ── Dropping images onto the composer ───────────────────────────────────── */
+.sb-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Off, so the drop lands on the composer and the dragenter/dragleave
+     counting is not disturbed by the hint appearing under the cursor. */
+  pointer-events: none;
+  background: color-mix(in srgb, var(--sb-bg) 88%, transparent);
+  border: 2px dashed var(--sb-accent);
+  border-radius: calc(var(--sb-radius) + 4px);
+}
+.sb-drop span {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sb-fg);
 }
 .sb-panel-title {
   font-weight: 600;
