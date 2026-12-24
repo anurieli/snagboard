@@ -1,12 +1,16 @@
-# AGENTS.md
+# Snagboard contributor guide
 
-You are an AI coding agent. This file tells you how to install snagboard into someone's app, and how to work the board once it exists. Follow it literally. Nothing here needs interpretation.
-
-If you read only one thing: **the install is two mount points and two config values**, and `npx snag doctor` tells you what is still wrong.
-
----
+Use Part 1 for a host app install, Part 2 for working reports and Part 3 for changing this package.
 
 ## Part 1: installing it into a host app
+
+For a new integration, give your agent this request.
+
+> Install snagboard in this project. Read node_modules/snagboard/AGENTS.md
+> first. Run `npx snag init --wire-agents`, replace the `resolveViewer` TODO
+> with our real session lookup, mount `<SnagWidget>` inside the signed-in tree
+> and `<SnagBoard>` on an admin route, then run `npx snag doctor` and show me
+> the output.
 
 ### Step 0. Decide the store first
 
@@ -249,11 +253,13 @@ Always pass `--json`. The human-readable output exists for humans and its shape 
 
 ## Part 3: working on snagboard itself
 
-- `npm test` must pass before any commit. 87 tests, under two seconds.
+- Before changes, run `npm test` and `npm run test:e2e` against the built CLI and a real store. Tests must pass before committing. Run `npm run typecheck` too.
+- The demo compiles the package source directly. Run `npm ci --prefix site` and `npm run build --prefix site`. Keep demo claims about duplicate matching and changelog thresholds aligned with `tests/site.test.ts`.
+- All widget presentations share `SnagComposer`. Switch the surrounding layout in `SnagWidget` without duplicating the form.
 - `npm run build` runs `tsc` and copies the stylesheet. There is no bundler.
 - Access control belongs in `src/server/index.ts` and nowhere else. Stores are dumb on purpose so the owner-versus-self rule exists in exactly one place.
 - `AttachmentRef` is opaque. If you find yourself parsing one outside the store that minted it, stop.
 - No model may enter the capture path. Triage, deduplication, and the changelog check stay deterministic.
 - Adding a `Snag` field means updating `src/types.ts`, the SQL projection in `src/stores/sql.ts` if it needs filtering, and `docs/configuration.md`.
 - Every default and every stance is documented in `docs/configuration.md`. Change one, change that file in the same commit.
-- Git commits here are authored as Ariel Nurieli. No AI co-author trailers.
+- Git commits here are authored as Ariel Nurieli. No AI co-author trailers. Keep credentials and private reports out of commits, fixtures and logs.
