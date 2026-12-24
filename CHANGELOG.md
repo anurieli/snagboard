@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-24: Contributor instructions (CUT-4101)
+
+The package now ships one guide to installation, board work and contributor checks. Claude loads the same guide through its local import.
+
 ## 2026-09-06: the card goes where you put it, and keeps what you started
 
 Three changes to the chrome around the composer. The form itself is untouched,
